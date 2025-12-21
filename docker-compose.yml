@@ -1,0 +1,57 @@
+version: "3.8"
+
+services:
+  auth-service:
+    build: ./auth-service
+    container_name: auth-service
+    ports:
+      - "8000:8000"
+    environment:
+      - SERVICE_NAME=auth-service
+      - PORT=8000
+    networks:
+      - ecommerce-network
+    depends_on:
+      - redis
+    restart: unless-stopped
+
+  orders-service:
+    build: ./orders-service
+    container_name: orders-service
+    ports:
+      - "8001:8001"
+    environment:
+      - SERVICE_NAME=orders-service
+      - PORT=8001
+    networks:
+      - ecommerce-network
+    depends_on:
+      - redis
+    restart: unless-stopped
+
+  products-service:
+    build: ./products-service
+    container_name: products-service
+    ports:
+      - "8002:8002"
+    environment:
+      - SERVICE_NAME=products-service
+      - PORT=8002
+    networks:
+      - ecommerce-network
+    depends_on:
+      - redis
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    ports:
+      - "6379:6379"
+    networks:
+      - ecommerce-network
+    restart: unless-stopped
+
+networks:
+  ecommerce-network:
+    driver: bridge
