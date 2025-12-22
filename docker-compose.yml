@@ -1,47 +1,25 @@
 version: "3.8"
 
 services:
-  auth-service:
-    build: ./auth-service
-    container_name: auth-service
-    ports:
-      - "8000:8000"
+  postgres-auth:
+    image: postgres:15
+    container_name: postgres-auth
     environment:
-      - SERVICE_NAME=auth-service
-      - PORT=8000
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres-auth-data:/var/lib/postgresql/data
     networks:
       - ecommerce-network
-    depends_on:
-      - redis
     restart: unless-stopped
-
-  orders-service:
-    build: ./orders-service
-    container_name: orders-service
-    ports:
-      - "8001:8001"
-    environment:
-      - SERVICE_NAME=orders-service
-      - PORT=8001
-    networks:
-      - ecommerce-network
-    depends_on:
-      - redis
-    restart: unless-stopped
-
-  products-service:
-    build: ./products-service
-    container_name: products-service
-    ports:
-      - "8002:8002"
-    environment:
-      - SERVICE_NAME=products-service
-      - PORT=8002
-    networks:
-      - ecommerce-network
-    depends_on:
-      - redis
-    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   redis:
     image: redis:7-alpine
@@ -51,6 +29,28 @@ services:
     networks:
       - ecommerce-network
     restart: unless-stopped
+
+  auth-service:
+    build: ./auth-service
+    container_name: auth-service
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_CONNECTION: ${DATABASE_CONNECTION}
+      JWT_SECRET: ${JWT_SECRET}
+      DEBUG: ${DEBUG}
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      postgres-auth:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    networks:
+      - ecommerce-network
+    restart: unless-stopped
+
+volumes:
+  postgres-auth-data:
 
 networks:
   ecommerce-network:

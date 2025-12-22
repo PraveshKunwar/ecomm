@@ -14,8 +14,6 @@ class Config(BaseSettings):
     JWT_EXPIRATION: int = 30
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
-    db_url = os.getenv("DATABASE_CONNECTION")
-    jwt_secret = os.getenv("JWT_SECRET")
 
 
 config = Config(

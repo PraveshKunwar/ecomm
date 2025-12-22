@@ -1,8 +1,8 @@
 from dotenv import load_dotenv
 from fastapi import FastAPI
 
-from app.core.config import config
-from app.core.logger import get_logger, setup_logging
+from core.config import config
+from core.logger import get_logger, setup_logging
 
 load_dotenv()
 setup_logging()

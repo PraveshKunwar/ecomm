@@ -1,7 +1,7 @@
 import logging
 import sys
 
-from app.core.config import config
+from core.config import config
 
 
 def setup_logging() -> None:
