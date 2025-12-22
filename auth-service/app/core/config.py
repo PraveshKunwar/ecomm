@@ -9,7 +9,7 @@ class Config(BaseSettings):
     DATABASE_URL: str | None
     DEBUG: bool = False
 
-    JWT_SECRET: str | None
+    JWT_SECRET: str
     JWT_ALGORITHM: str = "HS256"
     JWT_EXPIRATION: int = 30
 
@@ -17,5 +17,5 @@ class Config(BaseSettings):
 
 
 config = Config(
-    DATABASE_URL=os.getenv("DATABASE_CONNECTION"), JWT_SECRET=os.getenv("JWT_SECRET")
+    DATABASE_URL=os.getenv("DATABASE_CONNECTION"), JWT_SECRET=os.getenv("JWT_SECRET", "")
 )
