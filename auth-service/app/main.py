@@ -1,18 +1,13 @@
-import os
-
 from dotenv import load_dotenv
 from fastapi import FastAPI
 
-from app.core.config import Config
+from app.core.config import config
+from app.core.logger import get_logger, setup_logging
 
 load_dotenv()
-db_url = os.getenv("DATABASE_CONNECTION")
-jwt_secret = os.getenv("JWT_SECRET")
+setup_logging()
 
-if not db_url or not jwt_secret:
-    print("error: missing env details")
-
-config = Config(DATABASE_URL=db_url, JWT_SECRET=os.getenv("JWT_SECRET"))
+logger = get_logger(__name__)
 app = FastAPI(title=config.PROJECT_NAME, debug=config.DEBUG)
 
 
@@ -23,4 +18,5 @@ async def health():
 
 @app.get("/")
 async def root():
+    logger.debug("welcome to the root endpoint!")
     return {"message": "Welcome to auth services!"}
