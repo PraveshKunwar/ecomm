@@ -31,7 +31,9 @@ services:
     restart: unless-stopped
 
   auth-service:
-    build: ./auth-service
+    build:
+      context: .
+      dockerfile: ./auth-service/Dockerfile
     container_name: auth-service
     ports:
       - "8000:8000"
@@ -45,6 +47,28 @@ services:
         condition: service_healthy
       redis:
         condition: service_started
+    networks:
+      - ecommerce-network
+    restart: unless-stopped
+
+  orders-service:
+    build:
+      context: .
+      dockerfile: ./orders-service/Dockerfile
+    container_name: orders-service
+    ports:
+      - "8001:8001"
+    networks:
+      - ecommerce-network
+    restart: unless-stopped
+
+  products-service:
+    build:
+      context: .
+      dockerfile: ./products-service/Dockerfile
+    container_name: products-service
+    ports:
+      - "8002:8002"
     networks:
       - ecommerce-network
     restart: unless-stopped

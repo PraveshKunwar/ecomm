@@ -4,7 +4,7 @@ from typing import Optional, Dict, Any
 import jwt
 from jwt.exceptions import InvalidTokenError
 from pwdlib import PasswordHash
-from config import config
+from core.config import config
 
 password_hash = PasswordHash.recommended()
 
@@ -46,5 +46,5 @@ def verify_token(token: str) -> Optional[Dict[str, Any]]:
             algorithms=[config.JWT_ALGORITHM]
         )
         return payload
-    except InvalidTokenError:
+    except InvalidTokenError or jwt.PyJWTError:
         return None
