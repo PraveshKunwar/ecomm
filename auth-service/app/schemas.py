@@ -7,6 +7,7 @@ class UserBase(BaseModel):
     email: EmailStr
 
 class UserCreate(UserBase):
+    full_name: str
     password: str
 
 class UserResponse(UserBase):
@@ -29,4 +30,3 @@ class LoginRequest(BaseModel):
 
 class RefreshTokenRequest(BaseModel):
     refresh_token: str
-    
