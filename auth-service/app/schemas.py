@@ -12,7 +12,9 @@ class UserCreate(UserBase):
 
 class UserResponse(UserBase):
     id: uuid.UUID
+    full_name: str
     is_active: bool
+    is_admin: bool
     created_at: datetime
     model_config = ConfigDict(from_attributes=True)
 
