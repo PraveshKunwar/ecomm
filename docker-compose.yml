@@ -1,5 +1,3 @@
-version: "3.8"
-
 services:
   postgres-auth:
     image: postgres:15
@@ -7,7 +5,7 @@ services:
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_DB: ${POSTGRES_AUTH_DB}
     ports:
       - "5433:5432"
     volumes:
@@ -16,11 +14,28 @@ services:
       - ecommerce-network
     restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d auth_db"]
       interval: 10s
       timeout: 5s
       retries: 5
-
+  postgres-products:
+    image: postgres:15
+    container_name: postgres-products
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_PRODUCTS_DB}
+    ports:
+      - "5434:5432"
+    volumes:
+      - postgres-products-data:/var/lib/postgresql/data
+    networks:
+      - ecommerce-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d products_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
   redis:
     image: redis:7-alpine
     container_name: redis
@@ -38,7 +53,7 @@ services:
     ports:
       - "8000:8000"
     environment:
-      DATABASE_CONNECTION: ${DATABASE_CONNECTION}
+      DATABASE_CONNECTION: ${AUTH_DATABASE_CONNECTION}
       JWT_SECRET: ${JWT_SECRET}
       DEBUG: ${DEBUG}
       REDIS_URL: redis://redis:6379
@@ -69,12 +84,23 @@ services:
     container_name: products-service
     ports:
       - "8002:8002"
+    environment:
+      DATABASE_CONNECTION: ${PRODUCTS_DATABASE_CONNECTION}
+      JWT_SECRET: ${JWT_SECRET}
+      DEBUG: ${DEBUG}
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      postgres-auth:
+        condition: service_healthy
+      redis:
+        condition: service_started
     networks:
       - ecommerce-network
     restart: unless-stopped
 
 volumes:
   postgres-auth-data:
+  postgres-products-data:
 
 networks:
   ecommerce-network:
