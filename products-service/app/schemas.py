@@ -2,6 +2,8 @@ from pydantic import BaseModel, Field, field_validator, ConfigDict
 from typing import Optional, List
 from datetime import datetime
 from uuid import UUID
+
+
 class ProductBase(BaseModel):
     name: str = Field(..., min_length=1, max_length=255, description="product name")
     description: Optional[str] = Field(None, description="product description")
@@ -14,13 +16,23 @@ class ProductBase(BaseModel):
     @field_validator("price")
     def validate_price(cls, v):
         return round(v, 2)
+
+
 class CategoryBase(BaseModel):
     name: str = Field(..., min_length=1, max_length=100, description="category name")
     slug: str = Field(..., min_length=1, max_length=100, description="url friendly slug")
     parent_id: Optional[UUID] = Field(None, description="parent category id")
+
+
 class InventoryUpdateBase(BaseModel):
     quantity: int = Field(..., gt=0, description="quantity to update")
     reason: Optional[str] = Field(None, description="reason for update")
+
+
+class ProductCreate(ProductBase):
+    pass
+
+
 class ProductUpdate(BaseModel):
     name: Optional[str] = Field(None, min_length=1, max_length=255)
     description: Optional[str] = None
@@ -35,22 +47,34 @@ class ProductUpdate(BaseModel):
         if v is not None:
             return round(v, 2)
         return v
+
+
 class CategoryCreate(CategoryBase):
     pass
+
+
 class CategoryUpdate(BaseModel):
     name: Optional[str] = Field(None, min_length=1, max_length=100)
     slug: Optional[str] = Field(None, min_length=1, max_length=100)
     parent_id: Optional[UUID] = None
+
+
 class InventoryReserveRequest(InventoryUpdateBase):
     order_id: UUID = Field(..., description="order id for reservation")
-class InventoryReleaseRequest(BaseModel):
+
+
+class InventoryReleaseRequest(InventoryUpdateBase):
     order_id: UUID = Field(..., description="order id to release")
     reason: Optional[str] = Field(None, description="reason for release")
+
+
 class CategoryInDB(CategoryBase):
     id: UUID
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
 class ProductImageResponse(BaseModel):
     id: UUID
     product_id: UUID
@@ -60,6 +84,8 @@ class ProductImageResponse(BaseModel):
     display_order: int
     
     model_config = ConfigDict(from_attributes=True)
+
+
 class ProductInDB(ProductBase):
     id: UUID
     created_at: datetime
@@ -72,16 +98,20 @@ class ProductInDB(ProductBase):
         return self.available_quantity > 0
     
     model_config = ConfigDict(from_attributes=True)
+
+
 class ProductResponse(ProductInDB):
     category: Optional[CategoryInDB] = None
     images: List[ProductImageResponse] = []
     
     model_config = ConfigDict(from_attributes=True)
 
+
 class CategoryWithProducts(CategoryInDB):
     products: List[ProductInDB] = []
     
     model_config = ConfigDict(from_attributes=True)
+
 
 class ProductFilters(BaseModel):
     category_id: Optional[UUID] = None
@@ -97,11 +127,15 @@ class ProductFilters(BaseModel):
             if v < values['min_price']:
                 raise ValueError('max_price must be greater than min_price')
         return v
+
+
 class PaginationParams(BaseModel):
     page: int = Field(1, ge=1, description="page number")
     page_size: int = Field(20, ge=1, le=100, description="items per page")
     order_by: str = Field("created_at", description="field to order by")
     order_direction: str = Field("desc", pattern="^(asc|desc)$", description="order direction")
+
+
 class PaginatedResponse(BaseModel):
     items: List
     total: int
@@ -109,8 +143,10 @@ class PaginatedResponse(BaseModel):
     page_size: int
     total_pages: int
 
+
 class ProductListResponse(PaginatedResponse):
     items: List[ProductResponse]
+
 
 class InventoryUpdateResponse(BaseModel):
     product_id: UUID
@@ -121,12 +157,16 @@ class InventoryUpdateResponse(BaseModel):
     operation: str
     success: bool
     message: str
+
+
 class InventoryAlert(BaseModel):
     product_id: UUID
     product_name: str
     current_stock: int
     threshold: int = Field(10, description="low stock threshold")
     is_low_stock: bool
+
+
 class StockLevelResponse(BaseModel):
     product_id: UUID
     product_name: str
@@ -135,12 +175,39 @@ class StockLevelResponse(BaseModel):
     reserved_stock: int
     available_stock: int
     status: str  # "in_stock", "low_stock", "out_of_stock"
+
+
 class ErrorResponse(BaseModel):
     detail: str
     error_code: Optional[str] = None
+
+
 class ValidationErrorDetail(BaseModel):
     loc: List[str]
     msg: str
     type: str
+
+
 class ValidationErrorResponse(BaseModel):
     detail: List[ValidationErrorDetail]
+
+
+class UserBase(BaseModel):
+    id: UUID
+    email: str
+    is_admin: bool = False
+
+
+class TokenData(BaseModel):
+    user_id: Optional[str] = None
+
+
+class UserResponse(BaseModel):
+    id: UUID
+    email: str
+    full_name: Optional[str] = None
+    is_active: bool = True
+    is_admin: bool = False
+    created_at: datetime
+    
+    model_config = ConfigDict(from_attributes=True)
