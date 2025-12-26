@@ -117,7 +117,7 @@ def delete_product(
     current_user: schemas.UserResponse = Depends(get_current_user)
 ):
     product = get_product_or_404(db, product_id)
-    setattr(product, "is_active", False)
+    product.is_active = False
     db.commit()
 
     return None
@@ -139,7 +139,7 @@ def update_stock(
             detail=f"cannot reduce stock below 0. current: {product.stock_quantity}"
         )
     
-    setattr(product, "stock_quantity", new_quantity)
+    product.stock_quantity = new_quantity
     db.commit()
     db.refresh(product)
     

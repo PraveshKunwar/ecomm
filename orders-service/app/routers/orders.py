@@ -1,0 +1,248 @@
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.orm import Session
+import uuid
+from typing import List
+from datetime import datetime
+
+import schemas
+import models
+from core.database import get_db
+from dependencies import get_current_user
+
+
+router = APIRouter(prefix="/orders", tags=["orders"])
+
+
+def generate_order_number() -> str:
+    timestamp = datetime.now().strftime("%Y%m%d%H%M%S")
+    random_suffix = str(uuid.uuid4())[:8].upper()
+    return f"ORD-{timestamp}-{random_suffix}"
+
+
+@router.post("/", response_model=schemas.OrderResponse, status_code=status.HTTP_201_CREATED)
+def create_order(
+    order_data: schemas.OrderCreate,
+    db: Session = Depends(get_db),
+    current_user: schemas.UserResponse = Depends(get_current_user)
+):
+    cart = db.query(models.Carts).filter(models.Carts.id == order_data.cart_id).first()
+    
+    if not cart or not cart.items:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="cart is empty or not found"
+        )
+    
+    total_amount = sum(
+        item.get("quantity", 0) * item.get("unit_price", 0)
+        for item in cart.items
+    )
+    
+    order = models.Order(
+        user_id=current_user.id,
+        order_number=generate_order_number(),
+        total_amount=total_amount,
+        status="pending",
+        shipping_address=order_data.shipping_address.model_dump(),
+        payment_method=order_data.payment_method,
+        payment_status="pending"
+    )
+    
+    db.add(order)
+    db.commit()
+    db.refresh(order)
+    
+    order_items = []
+    for item in cart.items:
+        order_item = models.OrderItems(
+            order_id=order.id,
+            product_id=uuid.UUID(item.get("product_id")),
+            product_name=item.get("product_name", "Unknown Product"),
+            quantity=item.get("quantity"),
+            unit_price=item.get("unit_price")
+        )
+        db.add(order_item)
+        order_items.append(order_item)
+    
+    cart.items = []
+    db.commit()
+    
+    for item in order_items:
+        db.refresh(item)
+    
+    return schemas.OrderResponse(
+        id=order.id,
+        user_id=order.user_id,
+        order_number=order.order_number,
+        total_amount=float(order.total_amount),
+        status=order.status,
+        shipping_address=order.shipping_address,
+        payment_method=order.payment_method,
+        payment_status=order.payment_status,
+        created_at=order.created_at,
+        updated_at=order.updated_at,
+        items=[
+            schemas.OrderItemResponse(
+                id=item.id,
+                order_id=item.order_id,
+                product_id=item.product_id,
+                product_name=item.product_name,
+                quantity=item.quantity,
+                unit_price=float(item.unit_price)
+            )
+            for item in order_items
+        ]
+    )
+
+
+@router.get("/{order_id}", response_model=schemas.OrderResponse)
+def get_order(
+    order_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: schemas.UserResponse = Depends(get_current_user)
+):
+    order = db.query(models.Order).filter(
+        models.Order.id == order_id,
+        models.Order.user_id == current_user.id
+    ).first()
+    
+    if not order:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="order not found"
+        )
+    
+    order_items = db.query(models.OrderItems).filter(
+        models.OrderItems.order_id == order_id
+    ).all()
+    
+    return schemas.OrderResponse(
+        id=order.id,
+        user_id=order.user_id,
+        order_number=order.order_number,
+        total_amount=float(order.total_amount),
+        status=order.status,
+        shipping_address=order.shipping_address,
+        payment_method=order.payment_method,
+        payment_status=order.payment_status,
+        created_at=order.created_at,
+        updated_at=order.updated_at,
+        items=[
+            schemas.OrderItemResponse(
+                id=item.id,
+                order_id=item.order_id,
+                product_id=item.product_id,
+                product_name=item.product_name,
+                quantity=item.quantity,
+                unit_price=float(item.unit_price)
+            )
+            for item in order_items
+        ]
+    )
+
+
+@router.get("/users/{user_id}/orders", response_model=List[schemas.OrderResponse])
+def list_user_orders(
+    user_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: schemas.UserResponse = Depends(get_current_user)
+):
+    if current_user.id != user_id and not current_user.is_admin:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="not authorized to view these orders"
+        )
+    
+    orders = db.query(models.Order).filter(
+        models.Order.user_id == user_id
+    ).all()
+    
+    result = []
+    for order in orders:
+        order_items = db.query(models.OrderItems).filter(
+            models.OrderItems.order_id == order.id
+        ).all()
+        
+        result.append(schemas.OrderResponse(
+            id=order.id,
+            user_id=order.user_id,
+            order_number=order.order_number,
+            total_amount=float(order.total_amount),
+            status=order.status,
+            shipping_address=order.shipping_address,
+            payment_method=order.payment_method,
+            payment_status=order.payment_status,
+            created_at=order.created_at,
+            updated_at=order.updated_at,
+            items=[
+                schemas.OrderItemResponse(
+                    id=item.id,
+                    order_id=item.order_id,
+                    product_id=item.product_id,
+                    product_name=item.product_name,
+                    quantity=item.quantity,
+                    unit_price=float(item.unit_price)
+                )
+                for item in order_items
+            ]
+        ))
+    
+    return result
+
+
+@router.patch("/{order_id}", response_model=schemas.OrderResponse)
+def update_order_status(
+    order_id: uuid.UUID,
+    order_update: schemas.OrderUpdate,
+    db: Session = Depends(get_db),
+    current_user: schemas.UserResponse = Depends(get_current_user)
+):
+    if not current_user.is_admin:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="only admins can update order status"
+        )
+    
+    order = db.query(models.Order).filter(models.Order.id == order_id).first()
+    
+    if not order:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="order not found"
+        )
+    
+    if order_update.status:
+        order.status = order_update.status
+    if order_update.payment_status:
+        order.payment_status = order_update.payment_status
+    
+    db.commit()
+    db.refresh(order)
+    
+    order_items = db.query(models.OrderItems).filter(
+        models.OrderItems.order_id == order_id
+    ).all()
+    
+    return schemas.OrderResponse(
+        id=order.id,
+        user_id=order.user_id,
+        order_number=order.order_number,
+        total_amount=float(order.total_amount),
+        status=order.status,
+        shipping_address=order.shipping_address,
+        payment_method=order.payment_method,
+        payment_status=order.payment_status,
+        created_at=order.created_at,
+        updated_at=order.updated_at,
+        items=[
+            schemas.OrderItemResponse(
+                id=item.id,
+                order_id=item.order_id,
+                product_id=item.product_id,
+                product_name=item.product_name,
+                quantity=item.quantity,
+                unit_price=float(item.unit_price)
+            )
+            for item in order_items
+        ]
+    )

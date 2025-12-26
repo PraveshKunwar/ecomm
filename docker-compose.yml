@@ -36,6 +36,24 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+  postgres-orders:
+    image: postgres:15
+    container_name: postgres-orders
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_ORDERS_DB}
+    ports:
+      - "5435:5432"
+    volumes:
+      - postgres-orders-data:/var/lib/postgresql/data
+    networks:
+      - ecommerce-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d orders_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
   redis:
     image: redis:7-alpine
     container_name: redis
@@ -73,9 +91,24 @@ services:
     container_name: orders-service
     ports:
       - "8001:8001"
-    networks:
-      - ecommerce-network
-    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres-orders:5432/${POSTGRES_ORDERS_DB}
+      REDIS_URL: redis://redis:6379
+      PRODUCTS_SERVICE_URL: http://localhost:8002/
+      AUTH_SERVICE_URL: http://localhost:8000/
+      JWT_SECRET: ${JWT_SECRET}
+    depends_on:
+      postgres-orders:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      products-service:
+        condition: service_started
+      auth-service:
+        condition: service_started
+  networks:
+    - ecommerce-network
+  restart: unless-stopped
 
   products-service:
     build:
@@ -101,6 +134,7 @@ services:
 volumes:
   postgres-auth-data:
   postgres-products-data:
+  postgres-orders-data:
 
 networks:
   ecommerce-network:
