@@ -106,9 +106,9 @@ services:
         condition: service_started
       auth-service:
         condition: service_started
-  networks:
-    - ecommerce-network
-  restart: unless-stopped
+    networks:
+      - ecommerce-network
+    restart: unless-stopped
 
   products-service:
     build:

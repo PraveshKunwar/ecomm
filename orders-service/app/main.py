@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 from core.config import config
-from database import Base, engine
+from core.database import Base, engine
 
 from routers import carts, orders, payments
 
