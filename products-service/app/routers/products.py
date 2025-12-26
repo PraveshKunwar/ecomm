@@ -144,3 +144,5 @@ def update_stock(
     db.refresh(product)
     
     return product
+    
+    return product

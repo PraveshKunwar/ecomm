@@ -32,11 +32,32 @@ export interface Order {
   items: string[];
 }
 
+export interface Category {
+  id: number;
+  name: string;
+  description?: string;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface Cart {
   id: string;
   user_id: string;
   items: string[];
   total_amount: number;
+}
+
+export interface Payment {
+  id: string;
+  order_id: string;
+  payment_id: string;
+  amount: number;
+  currency: string;
+  method: string;
+  status: string;
+  transaction_data?: any;
+  created_at: string;
 }
 
 export interface PaginatedResponse<T> {
@@ -69,3 +90,23 @@ export interface RegisterRequest {
   password: string;
   full_name: string;
 }
+
+export interface ProductsQueryParams {
+  page?: number;
+  limit?: number;
+  search?: string;
+  category_id?: number;
+  is_active?: boolean;
+}
+
+export interface ProductCreate {
+  name: string;
+  description?: string;
+  price: number;
+  category_id?: number;
+  stock_quantity: number;
+  sku?: string;
+  is_active?: boolean;
+}
+
+export type ProductUpdate = Partial<ProductCreate>;

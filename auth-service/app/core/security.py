@@ -48,3 +48,16 @@ def verify_token(token: str) -> Optional[Dict[str, Any]]:
         return payload
     except InvalidTokenError or jwt.PyJWTError:
         return None
+
+def decode_token(token: str) -> Dict[str, Any]:
+    try:
+        payload = jwt.decode(
+            token,
+            config.JWT_SECRET,
+            algorithms=[config.JWT_ALGORITHM]
+        )
+        return payload
+    except jwt.ExpiredSignatureError:
+        raise Exception("token has expired")
+    except jwt.InvalidTokenError:
+        raise Exception("invalid token")

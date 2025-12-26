@@ -5,8 +5,8 @@ from sqlalchemy.orm import Session
 
 from core.database import get_db
 from models import User
-from schemas import UserCreate, Token
-from core.security import hash_password, verify_password, create_access_token, create_refresh_token
+from schemas import UserCreate, Token, RefreshTokenRequest
+from core.security import hash_password, verify_password, create_access_token, create_refresh_token, decode_token
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
@@ -70,3 +70,39 @@ async def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = 
         "refresh_token": refresh_token,
         "token_type": "bearer"
     }
+
+@router.post("/refresh", response_model=Token)
+async def refresh(token_data: RefreshTokenRequest, db: Session = Depends(get_db)):
+    try:
+        payload = decode_token(token_data.refresh_token)
+        user_id: str | None = payload.get("sub")
+        if user_id is None:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="invalid refresh token"
+            )
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="invalid refresh token"
+        )
+    
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user or not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="user not found or inactive"
+        )
+    
+    access_token = create_access_token({"sub": str(user.id)})
+    refresh_token = create_refresh_token({"sub": str(user.id)})
+    
+    return {
+        "access_token": access_token,
+        "refresh_token": refresh_token,
+        "token_type": "bearer"
+    }
+
+@router.post("/logout")
+async def logout(token_data: RefreshTokenRequest):
+    return {"message": "successfully logged out"}

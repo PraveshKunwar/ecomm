@@ -1,1 +1,57 @@
-// Base API client
+import axios, { AxiosInstance, InternalAxiosRequestConfig } from "axios";
+import {
+  AUTH_SERVICE_URL,
+  PRODUCTS_SERVICE_URL,
+  ORDERS_SERVICE_URL,
+  ACCESS_TOKEN,
+} from "../utils/constants";
+
+export const authApi: AxiosInstance = axios.create({
+  baseURL: AUTH_SERVICE_URL,
+  headers: {
+    "Content-Type": "application/json",
+  },
+});
+
+export const productsApi: AxiosInstance = axios.create({
+  baseURL: PRODUCTS_SERVICE_URL,
+  headers: {
+    "Content-Type": "application/json",
+  },
+});
+
+export const ordersApi: AxiosInstance = axios.create({
+  baseURL: ORDERS_SERVICE_URL,
+  headers: {
+    "Content-Type": "application/json",
+  },
+});
+
+const attachTokenInterceptor = (config: InternalAxiosRequestConfig) => {
+  const token = localStorage.getItem(ACCESS_TOKEN);
+  if (token && config.headers) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  console.log(`[API Request] ${config.method?.toUpperCase()}`);
+  return config;
+};
+
+const handleErrorInterceptor = (error: any) => {
+  if (error.response?.status === 401) {
+    localStorage.removeItem(ACCESS_TOKEN);
+    window.location.href = "/login";
+  }
+  console.error(
+    `[API Error] ${error.response?.status} ${error.config?.url}`,
+    error.response?.data
+  );
+  return Promise.reject(error);
+};
+
+[authApi, productsApi, ordersApi].forEach((instance) => {
+  instance.interceptors.request.use(attachTokenInterceptor);
+  instance.interceptors.response.use(
+    (response) => response,
+    handleErrorInterceptor
+  );
+});
