@@ -56,9 +56,11 @@ const handleErrorInterceptor = (error: unknown) => {
     localStorage.removeItem(ACCESS_TOKEN);
     window.location.href = "/login";
   }
-  
+
   console.error(
-    `[API Error] ${axiosError.response?.status || "Unknown"} ${axiosError.config?.url || "Unknown URL"}`,
+    `[API Error] ${axiosError.response?.status || "Unknown"} ${
+      axiosError.config?.url || "Unknown URL"
+    }`,
     {
       data: axiosError.response?.data,
       params: axiosError.config?.params,
