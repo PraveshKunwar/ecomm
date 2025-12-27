@@ -18,6 +18,6 @@ class Config(BaseSettings):
 
 
 config = Config(
-    DATABASE_URL=os.getenv("DATABASE_CONNECTION"),
+    DATABASE_URL=os.getenv("DATABASE_URL"),
     JWT_SECRET=os.getenv("JWT_SECRET", "")
 )

@@ -12,12 +12,18 @@ interface UseAuthReturn {
 }
 
 export const useAuth = (): UseAuthReturn => {
-  const [user, setUser] = useState<User | null>(authStore.getUser());
-  const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [user, setUser] = useState<User | null>(null);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
   const logoutRef = useRef<(() => Promise<void>) | null>(null);
-  
+
+  useEffect(() => {
+    const storedUser = authStore.getUser();
+    setUser(storedUser);
+    setIsLoading(false);
+  }, []);
+
   const logout = useCallback(async () => {
     try {
       setIsLoading(true);
@@ -30,7 +36,7 @@ export const useAuth = (): UseAuthReturn => {
       setIsLoading(false);
     }
   }, []);
-  
+
   logoutRef.current = logout;
 
   const login = useCallback(async (email: string, password: string) => {
@@ -73,7 +79,7 @@ export const useAuth = (): UseAuthReturn => {
     try {
       const parts = token.split(".");
       if (parts.length !== 3) return;
-      
+
       const payload = JSON.parse(atob(parts[1]));
       const expirationTime = payload.exp * 1000;
       const currentTime = Date.now();
@@ -89,7 +95,7 @@ export const useAuth = (): UseAuthReturn => {
 
   useEffect(() => {
     let cancelled = false;
-    
+
     const loadUser = async () => {
       if (authStore.isAuthenticated() && !authStore.getUser()) {
         try {
@@ -108,7 +114,9 @@ export const useAuth = (): UseAuthReturn => {
     };
 
     loadUser();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {

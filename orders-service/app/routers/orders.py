@@ -1,7 +1,7 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Query
 from sqlalchemy.orm import Session
 import uuid
-from typing import List
+from typing import List, Optional
 from datetime import datetime
 
 import schemas
@@ -17,6 +17,62 @@ def generate_order_number() -> str:
     timestamp = datetime.now().strftime("%Y%m%d%H%M%S")
     random_suffix = str(uuid.uuid4())[:8].upper()
     return f"ORD-{timestamp}-{random_suffix}"
+
+
+@router.get("/", response_model=List[schemas.OrderResponse])
+def list_orders(
+    skip: int = Query(0, ge=0),
+    limit: int = Query(100, ge=1, le=100),
+    status: Optional[str] = None,
+    user_id: Optional[uuid.UUID] = None,
+    db: Session = Depends(get_db),
+    current_user: schemas.UserResponse = Depends(get_current_user)
+):
+    query = db.query(models.Order)
+    
+    if not current_user.is_admin:
+        query = query.filter(models.Order.user_id == current_user.id)
+    elif user_id:
+        query = query.filter(models.Order.user_id == user_id)
+    
+    if status:
+        query = query.filter(models.Order.status == status)
+    
+    query = query.order_by(models.Order.created_at.desc())
+    
+    orders = query.offset(skip).limit(limit).all()
+    
+    result = []
+    for order in orders:
+        order_items = db.query(models.OrderItems).filter(
+            models.OrderItems.order_id == order.id
+        ).all()
+        
+        result.append(schemas.OrderResponse(
+            id=order.id,
+            user_id=order.user_id,
+            order_number=order.order_number,
+            total_amount=float(order.total_amount),
+            status=order.status,
+            shipping_address=order.shipping_address,
+            payment_method=order.payment_method,
+            payment_status=order.payment_status,
+            created_at=order.created_at,
+            updated_at=order.updated_at,
+            items=[
+                schemas.OrderItemResponse(
+                    id=item.id,
+                    order_id=item.order_id,
+                    product_id=item.product_id,
+                    product_name=item.product_name,
+                    quantity=item.quantity,
+                    unit_price=float(item.unit_price)
+                )
+                for item in order_items
+            ]
+        ))
+    
+    return result
 
 
 @router.post("/", response_model=schemas.OrderResponse, status_code=status.HTTP_201_CREATED)

@@ -5,6 +5,8 @@ export type OrderStatus =
   | "delivered"
   | "cancelled";
 
+export type PaymentStatus = "pending" | "paid" | "failed" | "refunded";
+
 export interface User {
   id: string;
   email: string;
@@ -23,13 +25,50 @@ export interface Product {
   category: string;
 }
 
+export interface ShippingAddress {
+  street: string;
+  city: string;
+  state: string;
+  postal_code: string;
+  country: string;
+}
+
+export interface OrderItem {
+  id: string;
+  order_id: string;
+  product_id: string;
+  product_name: string;
+  quantity: number;
+  unit_price: number;
+}
+
 export interface Order {
   id: string;
   user_id: string;
   order_number: string;
   total_amount: number;
   status: OrderStatus;
-  items: string[];
+  shipping_address: ShippingAddress;
+  payment_method: string;
+  payment_status: PaymentStatus;
+  created_at: string;
+  updated_at: string;
+  items: OrderItem[];
+}
+
+export interface OrdersQueryParams {
+  skip?: number;
+  limit?: number;
+  status?: OrderStatus;
+  user_id?: string;
+  search?: string;
+  start_date?: string;
+  end_date?: string;
+}
+
+export interface OrderStatusUpdate {
+  status?: OrderStatus;
+  payment_status?: PaymentStatus;
 }
 
 export interface Category {
@@ -92,7 +131,7 @@ export interface RegisterRequest {
 }
 
 export interface ProductsQueryParams {
-  page?: number;
+  skip?: number;
   limit?: number;
   search?: string;
   category_id?: number;

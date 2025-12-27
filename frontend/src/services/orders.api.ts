@@ -1,12 +1,11 @@
 import { ordersApi } from "./api.client";
-import { Order, Cart, Payment, PaginatedResponse } from "@/src/types";
-
-export interface OrdersQueryParams {
-  page?: number;
-  limit?: number;
-  status?: string;
-  user_id?: string;
-}
+import {
+  Order,
+  Cart,
+  Payment,
+  OrdersQueryParams,
+  OrderStatusUpdate,
+} from "@/src/types";
 
 export interface CreateOrderRequest {
   cart_id: string;
@@ -26,6 +25,13 @@ export interface AddToCartRequest {
 }
 
 export const ordersService = {
+  getOrders: async (params?: OrdersQueryParams): Promise<Order[]> => {
+    const response = await ordersApi.get<Order[]>("/orders", {
+      params,
+    });
+    return response.data;
+  },
+
   getCart: async (cartId: string): Promise<Cart> => {
     const response = await ordersApi.get<Cart>(`/carts/${cartId}`);
     return response.data;
@@ -64,23 +70,32 @@ export const ordersService = {
     return response.data;
   },
 
-  updateOrderStatus: async (orderId: string, status: string): Promise<Order> => {
-    const response = await ordersApi.patch<Order>(`/orders/${orderId}`, { status });
+  updateOrderStatus: async (
+    orderId: string,
+    data: OrderStatusUpdate
+  ): Promise<Order> => {
+    const response = await ordersApi.patch<Order>(`/orders/${orderId}`, data);
     return response.data;
   },
 
   getUserOrders: async (userId: string): Promise<Order[]> => {
-    const response = await ordersApi.get<Order[]>(`/orders/users/${userId}/orders`);
+    const response = await ordersApi.get<Order[]>(
+      `/orders/users/${userId}/orders`
+    );
     return response.data;
   },
 
   processPayment: async (orderId: string): Promise<Payment> => {
-    const response = await ordersApi.post<Payment>(`/payments/${orderId}/process`);
+    const response = await ordersApi.post<Payment>(
+      `/payments/${orderId}/process`
+    );
     return response.data;
   },
 
   getPaymentStatus: async (orderId: string): Promise<Payment> => {
-    const response = await ordersApi.get<Payment>(`/payments/${orderId}/status`);
+    const response = await ordersApi.get<Payment>(
+      `/payments/${orderId}/status`
+    );
     return response.data;
   },
 };
