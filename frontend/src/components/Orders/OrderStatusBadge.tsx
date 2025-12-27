@@ -1,6 +1,8 @@
 "use client";
 
 import { OrderStatus } from "@/src/types";
+import { Badge } from "@/src/components/ui/badge";
+import { cn } from "@/src/lib/utils";
 
 interface OrderStatusBadgeProps {
   status: OrderStatus;
@@ -8,35 +10,35 @@ interface OrderStatusBadgeProps {
   className?: string;
 }
 
-const getStatusStyles = (status: OrderStatus): string => {
+const getStatusVariant = (status: OrderStatus): "default" | "secondary" | "destructive" | "outline" => {
   switch (status) {
     case "pending":
-      return "bg-yellow-100 text-yellow-800 border-yellow-300";
+      return "secondary";
     case "processing":
-      return "bg-blue-100 text-blue-800 border-blue-300";
+      return "default";
     case "shipped":
-      return "bg-purple-100 text-purple-800 border-purple-300";
+      return "outline";
     case "delivered":
-      return "bg-green-100 text-green-800 border-green-300";
+      return "default";
     case "cancelled":
-      return "bg-red-100 text-red-800 border-red-300";
+      return "destructive";
     default:
-      return "bg-gray-100 text-gray-800 border-gray-300";
+      return "outline";
   }
 };
 
 const getStatusLabel = (status: OrderStatus): string => {
   switch (status) {
     case "pending":
-      return "pending";
+      return "Pending";
     case "processing":
-      return "processing";
+      return "Processing";
     case "shipped":
-      return "shipped";
+      return "Shipped";
     case "delivered":
-      return "delivered";
+      return "Delivered";
     case "cancelled":
-      return "cancelled";
+      return "Cancelled";
     default:
       return status;
   }
@@ -45,13 +47,13 @@ const getStatusLabel = (status: OrderStatus): string => {
 const getSizeStyles = (size: "sm" | "md" | "lg"): string => {
   switch (size) {
     case "sm":
-      return "px-2 py-0.5 text-xs";
+      return "text-xs px-2 py-0.5";
     case "md":
-      return "px-2.5 py-1 text-sm";
+      return "text-sm px-2.5 py-1";
     case "lg":
-      return "px-3 py-1.5 text-base";
+      return "text-base px-3 py-1.5";
     default:
-      return "px-2.5 py-1 text-sm";
+      return "text-sm px-2.5 py-1";
   }
 };
 
@@ -60,31 +62,14 @@ export const OrderStatusBadge = ({
   size = "md",
   className = "",
 }: OrderStatusBadgeProps) => {
-  const statusStyles = getStatusStyles(status);
+  const variant = getStatusVariant(status);
   const sizeStyles = getSizeStyles(size);
   const label = getStatusLabel(status);
 
   return (
-    <span
-      className={`inline-flex items-center font-medium border rounded-full ${statusStyles} ${sizeStyles} ${className}`}
-    >
-      <span
-        className={`w-1.5 h-1.5 rounded-full mr-1.5 ${
-          status === "pending"
-            ? "bg-yellow-500"
-            : status === "processing"
-            ? "bg-blue-500"
-            : status === "shipped"
-            ? "bg-purple-500"
-            : status === "delivered"
-            ? "bg-green-500"
-            : status === "cancelled"
-            ? "bg-red-500"
-            : "bg-gray-500"
-        }`}
-      />
+    <Badge variant={variant} className={cn(sizeStyles, className)}>
       {label}
-    </span>
+    </Badge>
   );
 };
 

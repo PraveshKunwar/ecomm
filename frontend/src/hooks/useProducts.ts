@@ -164,7 +164,7 @@ export const useDeleteProduct = (id: number | string) => {
       setLoading(true);
       setError(null);
       setSuccess(false);
-      await productsService.deleteProduct(Number(id));
+      await productsService.deleteProduct(id);
       setSuccess(true);
       return true;
     } catch (err: any) {

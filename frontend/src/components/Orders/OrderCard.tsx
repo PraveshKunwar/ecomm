@@ -1,7 +1,13 @@
 "use client";
 
+import { motion } from "framer-motion";
 import { Order, OrderStatus } from "@/src/types";
 import { OrderStatusBadge } from "./OrderStatusBadge";
+import { Card, CardContent, CardFooter, CardHeader } from "@/src/components/ui/card";
+import { Button } from "@/src/components/ui/button";
+import { Badge } from "@/src/components/ui/badge";
+import { Separator } from "@/src/components/ui/separator";
+import { Eye, Package } from "lucide-react";
 
 interface OrderCardProps {
   order: Order;
@@ -29,7 +35,7 @@ const formatCurrency = (amount: number): string => {
 };
 
 const formatAddress = (address: Order["shipping_address"]): string => {
-  if (!address) return "no address provided";
+  if (!address) return "No address provided";
   return `${address.street}, ${address.city}, ${address.state} ${address.postal_code}, ${address.country}`;
 };
 
@@ -50,107 +56,113 @@ export const OrderCard = ({
   };
 
   return (
-    <div className="border border-gray-200 bg-white rounded-lg shadow-sm hover:shadow-md transition-shadow">
-      {/* header */}
-      <div className="p-4 border-b border-gray-100">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <h3 className="font-semibold text-gray-900">
-              {order.order_number}
-            </h3>
-            <OrderStatusBadge status={order.status} size="sm" />
+    <motion.div
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      whileHover={{ y: -2 }}
+      transition={{ duration: 0.2 }}
+    >
+      <Card className="overflow-hidden transition-all hover:shadow-lg">
+        <CardHeader className="pb-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <h3 className="font-semibold text-base">{order.order_number}</h3>
+              <OrderStatusBadge status={order.status} size="sm" />
+            </div>
+            <span className="text-lg font-bold">{formatCurrency(order.total_amount)}</span>
           </div>
-          <span className="text-lg font-bold text-gray-900">
-            {formatCurrency(order.total_amount)}
-          </span>
-        </div>
-        <p className="text-sm text-gray-500 mt-1">
-          {formatDate(order.created_at)}
-        </p>
-      </div>
+          <p className="text-sm text-muted-foreground mt-1">
+            {formatDate(order.created_at)}
+          </p>
+        </CardHeader>
 
-      {/* order items */}
-      <div className="p-4 border-b border-gray-100">
-        <h4 className="text-sm font-medium text-gray-700 mb-2">order items</h4>
-        <div className="space-y-2 max-h-32 overflow-y-auto">
-          {order.items && order.items.length > 0 ? (
-            order.items.map((item, index) => (
-              <div
-                key={item.id || index}
-                className="flex items-center justify-between text-sm"
+        <CardContent className="space-y-4">
+          <div>
+            <h4 className="text-sm font-medium mb-2 flex items-center gap-2">
+              <Package className="h-4 w-4" />
+              Order Items
+            </h4>
+            <div className="space-y-2 max-h-32 overflow-y-auto">
+              {order.items && order.items.length > 0 ? (
+                order.items.map((item, index) => (
+                  <div
+                    key={item.id || index}
+                    className="flex items-center justify-between text-sm"
+                  >
+                    <div className="flex items-center gap-2">
+                      <span className="text-foreground">{item.product_name}</span>
+                      <span className="text-muted-foreground">×{item.quantity}</span>
+                    </div>
+                    <span className="font-medium">
+                      {formatCurrency(item.unit_price * item.quantity)}
+                    </span>
+                  </div>
+                ))
+              ) : (
+                <p className="text-sm text-muted-foreground">No items</p>
+              )}
+            </div>
+          </div>
+
+          <Separator />
+
+          <div>
+            <h4 className="text-sm font-medium mb-1">Shipping Address</h4>
+            <p className="text-sm text-muted-foreground">
+              {formatAddress(order.shipping_address)}
+            </p>
+          </div>
+
+          <Separator />
+
+          <div className="space-y-1">
+            <div className="flex items-center justify-between text-sm">
+              <span className="text-muted-foreground">Payment Method</span>
+              <span className="font-medium capitalize">
+                {order.payment_method || "N/A"}
+              </span>
+            </div>
+            <div className="flex items-center justify-between text-sm">
+              <span className="text-muted-foreground">Payment Status</span>
+              <Badge
+                variant={
+                  order.payment_status === "paid"
+                    ? "default"
+                    : order.payment_status === "failed"
+                    ? "destructive"
+                    : "secondary"
+                }
+                className="text-xs"
               >
-                <div className="flex items-center gap-2">
-                  <span className="text-gray-600">{item.product_name}</span>
-                  <span className="text-gray-400">×{item.quantity}</span>
-                </div>
-                <span className="text-gray-900 font-medium">
-                  {formatCurrency(item.unit_price * item.quantity)}
-                </span>
-              </div>
-            ))
-          ) : (
-            <p className="text-sm text-gray-400">no items</p>
-          )}
-        </div>
-      </div>
+                {order.payment_status || "Pending"}
+              </Badge>
+            </div>
+          </div>
+        </CardContent>
 
-      {/* shipping address */}
-      <div className="p-4 border-b border-gray-100">
-        <h4 className="text-sm font-medium text-gray-700 mb-1">
-          shipping address
-        </h4>
-        <p className="text-sm text-gray-600">
-          {formatAddress(order.shipping_address)}
-        </p>
-      </div>
-
-      {/* payment info */}
-      <div className="p-4 border-b border-gray-100">
-        <div className="flex items-center justify-between text-sm">
-          <span className="text-gray-600">payment method</span>
-          <span className="text-gray-900 font-medium capitalize">
-            {order.payment_method || "n/a"}
-          </span>
-        </div>
-        <div className="flex items-center justify-between text-sm mt-1">
-          <span className="text-gray-600">payment status</span>
-          <span
-            className={`font-medium capitalize ${
-              order.payment_status === "paid"
-                ? "text-green-600"
-                : order.payment_status === "failed"
-                ? "text-red-600"
-                : order.payment_status === "refunded"
-                ? "text-orange-600"
-                : "text-yellow-600"
-            }`}
+        <CardFooter className="flex gap-2 pt-4">
+          <Button
+            variant="outline"
+            className="flex-1"
+            onClick={handleViewDetails}
           >
-            {order.payment_status || "pending"}
-          </span>
-        </div>
-      </div>
-
-      {/* actions */}
-      <div className="p-4 flex items-center gap-2">
-        <button
-          onClick={handleViewDetails}
-          className="flex-1 px-3 py-2 text-sm font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-md transition-colors"
-        >
-          view details
-        </button>
-        <button
-          onClick={handleUpdateStatus}
-          disabled={
-            isUpdating ||
-            order.status === "delivered" ||
-            order.status === "cancelled"
-          }
-          className="flex-1 px-3 py-2 text-sm font-medium text-white bg-black hover:bg-gray-800 rounded-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          {isUpdating ? "updating..." : "update status"}
-        </button>
-      </div>
-    </div>
+            <Eye className="mr-2 h-4 w-4" />
+            View Details
+          </Button>
+          <Button
+            className="flex-1"
+            onClick={handleUpdateStatus}
+            disabled={
+              isUpdating ||
+              order.status === "delivered" ||
+              order.status === "cancelled"
+            }
+          >
+            {isUpdating ? "Updating..." : "Update Status"}
+          </Button>
+        </CardFooter>
+      </Card>
+    </motion.div>
   );
 };
 

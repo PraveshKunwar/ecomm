@@ -1,18 +1,22 @@
 import { authApi } from "./api.client";
-import {
-  LoginRequest,
-  LoginResponse,
-  RegisterRequest,
-  User,
-} from "@/src/types";
+import { LoginResponse, User } from "@/src/types";
 import { ACCESS_TOKEN, REFRESH_TOKEN } from "@/src/utils/constants";
 
 export const authService = {
   login: async (email: string, password: string): Promise<LoginResponse> => {
-    const response = await authApi.post<LoginResponse>("/auth/login", {
-      email,
-      password,
-    } as LoginRequest);
+    const formData = new URLSearchParams();
+    formData.append("username", email);
+    formData.append("password", password);
+
+    const response = await authApi.post<LoginResponse>(
+      "/auth/login",
+      formData,
+      {
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+      }
+    );
     localStorage.setItem(ACCESS_TOKEN, response.data.access_token);
     if (response.data.refresh_token) {
       localStorage.setItem(REFRESH_TOKEN, response.data.refresh_token);

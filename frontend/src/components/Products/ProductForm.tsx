@@ -1,7 +1,22 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { motion } from "framer-motion";
 import { ProductCreate, ProductUpdate, Category } from "@/src/types";
+import { Input } from "@/src/components/ui/input";
+import { Label } from "@/src/components/ui/label";
+import { Textarea } from "@/src/components/ui/textarea";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/src/components/ui/select";
+import { Button } from "@/src/components/ui/button";
+import { Checkbox } from "@/src/components/ui/checkbox";
+import { X, Upload } from "lucide-react";
+import { cn } from "@/src/lib/utils";
 
 interface ProductFormProps {
   initialData?: ProductCreate | null;
@@ -59,19 +74,19 @@ export const ProductForm = ({
     const newErrors: FormErrors = {};
 
     if (!formData.name.trim()) {
-      newErrors.name = "name is required";
+      newErrors.name = "Name is required";
     }
 
     if (formData.price <= 0) {
-      newErrors.price = "price must be greater than 0";
+      newErrors.price = "Price must be greater than 0";
     }
 
     if (formData.stock_quantity < 0) {
-      newErrors.stock_quantity = "stock quantity cannot be negative";
+      newErrors.stock_quantity = "Stock quantity cannot be negative";
     }
 
     if (!formData.sku?.trim()) {
-      newErrors.sku = "sku is required";
+      newErrors.sku = "SKU is required";
     }
 
     setErrors(newErrors);
@@ -89,9 +104,7 @@ export const ProductForm = ({
   };
 
   const handleChange = (
-    e: React.ChangeEvent<
-      HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
-    >
+    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
   ) => {
     const { name, value, type } = e.target;
 
@@ -118,11 +131,10 @@ export const ProductForm = ({
     }
   };
 
-  const handleCategoryChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const value = e.target.value;
+  const handleCategoryChange = (value: string) => {
     setFormData((prev) => ({
       ...prev,
-      category_id: value ? parseInt(value, 10) : undefined,
+      category_id: value && value !== "none" ? parseInt(value, 10) : undefined,
     }));
   };
 
@@ -142,163 +154,150 @@ export const ProductForm = ({
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
+    <motion.form
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.2 }}
+      onSubmit={handleSubmit}
+      className="space-y-6"
+    >
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div className="md:col-span-2">
-          <label className="block text-sm font-medium mb-2">name *</label>
-          <input
-            type="text"
+        <div className="md:col-span-2 space-y-2">
+          <Label htmlFor="name">
+            Name <span className="text-destructive">*</span>
+          </Label>
+          <Input
+            id="name"
             name="name"
             value={formData.name}
             onChange={handleChange}
-            className={`w-full px-4 py-2 border ${
-              errors.name ? "border-red-500" : "border-black"
-            } focus:outline-none focus:ring-2 focus:ring-black`}
-            placeholder="enter product name"
+            placeholder="Enter product name"
+            className={cn(errors.name && "border-destructive")}
           />
           {errors.name && (
-            <p className="mt-1 text-sm text-red-600">{errors.name}</p>
+            <p className="text-sm text-destructive">{errors.name}</p>
           )}
         </div>
 
-        <div className="md:col-span-2">
-          <label className="block text-sm font-medium mb-2">description</label>
-          <textarea
+        <div className="md:col-span-2 space-y-2">
+          <Label htmlFor="description">Description</Label>
+          <Textarea
+            id="description"
             name="description"
             value={formData.description}
             onChange={handleChange}
             rows={4}
-            className="w-full px-4 py-2 border border-black focus:outline-none focus:ring-2 focus:ring-black resize-none"
-            placeholder="enter product description"
+            placeholder="Enter product description"
           />
         </div>
 
-        <div>
-          <label className="block text-sm font-medium mb-2">price *</label>
+        <div className="space-y-2">
+          <Label htmlFor="price">
+            Price <span className="text-destructive">*</span>
+          </Label>
           <div className="relative">
-            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500">
+            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">
               $
             </span>
-            <input
+            <Input
+              id="price"
               type="number"
               name="price"
               value={formData.price}
               onChange={handleChange}
               step="0.01"
               min="0"
-              className={`w-full pl-8 pr-4 py-2 border ${
-                errors.price ? "border-red-500" : "border-black"
-              } focus:outline-none focus:ring-2 focus:ring-black`}
+              className={cn("pl-8", errors.price && "border-destructive")}
               placeholder="0.00"
             />
           </div>
           {errors.price && (
-            <p className="mt-1 text-sm text-red-600">{errors.price}</p>
+            <p className="text-sm text-destructive">{errors.price}</p>
           )}
         </div>
 
-        <div>
-          <label className="block text-sm font-medium mb-2">sku *</label>
-          <input
-            type="text"
+        <div className="space-y-2">
+          <Label htmlFor="sku">
+            SKU <span className="text-destructive">*</span>
+          </Label>
+          <Input
+            id="sku"
             name="sku"
             value={formData.sku}
             onChange={handleChange}
-            className={`w-full px-4 py-2 border ${
-              errors.sku ? "border-red-500" : "border-black"
-            } focus:outline-none focus:ring-2 focus:ring-black`}
-            placeholder="enter sku"
+            placeholder="Enter SKU"
+            className={cn(errors.sku && "border-destructive")}
           />
           {errors.sku && (
-            <p className="mt-1 text-sm text-red-600">{errors.sku}</p>
+            <p className="text-sm text-destructive">{errors.sku}</p>
           )}
         </div>
 
-        <div>
-          <label className="block text-sm font-medium mb-2">
-            stock quantity *
-          </label>
-          <input
+        <div className="space-y-2">
+          <Label htmlFor="stock_quantity">
+            Stock Quantity <span className="text-destructive">*</span>
+          </Label>
+          <Input
+            id="stock_quantity"
             type="number"
             name="stock_quantity"
             value={formData.stock_quantity}
             onChange={handleChange}
             min="0"
-            className={`w-full px-4 py-2 border ${
-              errors.stock_quantity ? "border-red-500" : "border-black"
-            } focus:outline-none focus:ring-2 focus:ring-black`}
+            className={cn(
+              errors.stock_quantity && "border-destructive"
+            )}
             placeholder="0"
           />
           {errors.stock_quantity && (
-            <p className="mt-1 text-sm text-red-600">{errors.stock_quantity}</p>
+            <p className="text-sm text-destructive">{errors.stock_quantity}</p>
           )}
         </div>
 
-        <div>
-          <label className="block text-sm font-medium mb-2">category</label>
-          <select
-            name="category_id"
-            value={formData.category_id || ""}
-            onChange={handleCategoryChange}
-            className="w-full px-4 py-2 border border-black focus:outline-none focus:ring-2 focus:ring-black bg-white"
+        <div className="space-y-2">
+          <Label htmlFor="category">Category</Label>
+          <Select
+            value={formData.category_id?.toString() || "none"}
+            onValueChange={handleCategoryChange}
           >
-            <option value="">select a category</option>
-            {categories.map((category) => (
-              <option key={category.id} value={category.id}>
-                {category.name}
-              </option>
-            ))}
-          </select>
+            <SelectTrigger id="category">
+              <SelectValue placeholder="Select a category" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none">No category</SelectItem>
+              {categories.map((category) => (
+                <SelectItem key={category.id} value={category.id.toString()}>
+                  {category.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
 
-        <div className="md:col-span-2">
-          <label className="block text-sm font-medium mb-2">
-            product image
-          </label>
+        <div className="md:col-span-2 space-y-2">
+          <Label>Product Image</Label>
           <div className="flex items-start gap-4">
             {imagePreview ? (
-              <div className="relative w-32 h-32 border border-black">
+              <div className="relative w-32 h-32 rounded-lg overflow-hidden border">
                 <img
                   src={imagePreview}
-                  alt="preview"
+                  alt="Preview"
                   className="w-full h-full object-cover"
                 />
-                <button
+                <Button
                   type="button"
+                  variant="destructive"
+                  size="icon"
+                  className="absolute -top-2 -right-2 h-6 w-6"
                   onClick={removeImage}
-                  className="absolute -top-2 -right-2 w-6 h-6 bg-red-600 text-white rounded-full flex items-center justify-center hover:bg-red-700"
                 >
-                  <svg
-                    className="w-4 h-4"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M6 18L18 6M6 6l12 12"
-                    />
-                  </svg>
-                </button>
+                  <X className="h-4 w-4" />
+                </Button>
               </div>
             ) : (
-              <label className="w-32 h-32 border-2 border-dashed border-gray-300 flex flex-col items-center justify-center cursor-pointer hover:border-black transition-colors">
-                <svg
-                  className="w-8 h-8 text-gray-400"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M12 6v6m0 0v6m0-6h6m-6 0H6"
-                  />
-                </svg>
-                <span className="text-xs text-gray-500 mt-1">upload</span>
+              <label className="flex flex-col items-center justify-center w-32 h-32 border-2 border-dashed rounded-lg cursor-pointer hover:border-primary transition-colors">
+                <Upload className="h-8 w-8 text-muted-foreground mb-2" />
+                <span className="text-xs text-muted-foreground">Upload</span>
                 <input
                   type="file"
                   accept="image/*"
@@ -307,65 +306,49 @@ export const ProductForm = ({
                 />
               </label>
             )}
-            <div className="text-sm text-gray-500">
-              <p>accepted formats: jpg, png, gif</p>
-              <p>max size: 5mb</p>
+            <div className="text-sm text-muted-foreground">
+              <p>Accepted formats: JPG, PNG, GIF</p>
+              <p>Max size: 5MB</p>
             </div>
           </div>
         </div>
 
-        <div className="md:col-span-2">
-          <label className="flex items-center gap-2 cursor-pointer">
-            <input
-              type="checkbox"
-              name="is_active"
-              checked={formData.is_active}
-              onChange={handleChange}
-              className="w-4 h-4 accent-black"
-            />
-            <span className="text-sm font-medium">product is active</span>
-          </label>
+        <div className="md:col-span-2 flex items-center space-x-2">
+          <Checkbox
+            id="is_active"
+            checked={formData.is_active}
+            onCheckedChange={(checked) =>
+              setFormData((prev) => ({ ...prev, is_active: checked as boolean }))
+            }
+          />
+          <Label
+            htmlFor="is_active"
+            className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 cursor-pointer"
+          >
+            Product is active
+          </Label>
         </div>
       </div>
 
-      <div className="flex items-center justify-end gap-4 pt-4 border-t border-gray-200">
-        <button
-          type="button"
-          onClick={onCancel}
-          disabled={isLoading}
-          className="px-6 py-2 border border-black hover:bg-gray-100 transition-colors disabled:opacity-50"
-        >
-          cancel
-        </button>
-        <button
-          type="submit"
-          disabled={isLoading}
-          className="px-6 py-2 bg-black text-white hover:bg-gray-800 transition-colors disabled:opacity-50 flex items-center gap-2"
-        >
-          {isLoading && (
-            <svg
-              className="w-4 h-4 animate-spin"
-              fill="none"
-              viewBox="0 0 24 24"
-            >
-              <circle
-                className="opacity-25"
-                cx="12"
-                cy="12"
-                r="10"
-                stroke="currentColor"
-                strokeWidth="4"
+      <div className="flex items-center justify-end gap-4 pt-4 border-t">
+        <Button type="button" variant="outline" onClick={onCancel} disabled={isLoading}>
+          Cancel
+        </Button>
+        <Button type="submit" disabled={isLoading}>
+          {isLoading ? (
+            <>
+              <motion.div
+                animate={{ rotate: 360 }}
+                transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
+                className="mr-2 h-4 w-4 border-2 border-current border-t-transparent rounded-full"
               />
-              <path
-                className="opacity-75"
-                fill="currentColor"
-                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-              />
-            </svg>
+              {isEditMode ? "Updating..." : "Creating..."}
+            </>
+          ) : (
+            isEditMode ? "Update Product" : "Create Product"
           )}
-          {isEditMode ? "update product" : "create product"}
-        </button>
+        </Button>
       </div>
-    </form>
+    </motion.form>
   );
 };

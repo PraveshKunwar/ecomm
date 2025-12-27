@@ -76,7 +76,7 @@ def list_orders(
 
 
 @router.post("/", response_model=schemas.OrderResponse, status_code=status.HTTP_201_CREATED)
-def create_order(
+async def create_order(
     order_data: schemas.OrderCreate,
     db: Session = Depends(get_db),
     current_user: schemas.UserResponse = Depends(get_current_user)
@@ -89,10 +89,41 @@ def create_order(
             detail="cart is empty or not found"
         )
     
-    total_amount = sum(
-        item.get("quantity", 0) * item.get("unit_price", 0)
-        for item in cart.items
-    )
+    import httpx
+    import os
+    
+    products_service_url = os.getenv("PRODUCTS_SERVICE_URL", "http://products-service:8000")
+    
+    total_amount = 0
+    enriched_items = []
+    
+    for item in cart.items:
+        product_id = item.get("product_id")
+        quantity = item.get("quantity", 0)
+        unit_price = item.get("unit_price")
+        product_name = item.get("product_name", "Unknown Product")
+        
+        if not unit_price:
+            try:
+                async with httpx.AsyncClient() as client:
+                    response = await client.get(f"{products_service_url}/products/{product_id}")
+                    if response.status_code == 200:
+                        product_data = response.json()
+                        unit_price = float(product_data.get("price", 0))
+                        product_name = product_data.get("name", "Unknown Product")
+            except Exception:
+                pass
+        
+        if not unit_price:
+            unit_price = 0
+        
+        enriched_items.append({
+            "product_id": product_id,
+            "quantity": quantity,
+            "unit_price": unit_price,
+            "product_name": product_name
+        })
+        total_amount += quantity * unit_price
     
     order = models.Order(
         user_id=current_user.id,
@@ -109,7 +140,7 @@ def create_order(
     db.refresh(order)
     
     order_items = []
-    for item in cart.items:
+    for item in enriched_items:
         order_item = models.OrderItems(
             order_id=order.id,
             product_id=uuid.UUID(item.get("product_id")),

@@ -1,14 +1,40 @@
 "use client";
 
 import { useState, useEffect, useMemo, useCallback } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import { ProtectedRoute } from "@/src/components/Layout/ProtectedRoute";
+import { MainLayout } from "@/src/components/Layout/MainLayout";
 import { ProductCard } from "@/src/components/Products/ProductCard";
 import { ProductTable } from "@/src/components/Products/ProductTable";
 import { ProductForm } from "@/src/components/Products/ProductForm";
 import { LoadingSpinner } from "@/src/components/Common/LoadingSpinner";
-import SearchBar from "@/src/components/Common/SearchBar";
+import { ErrorMessage } from "@/src/components/Common/ErrorMessage";
+import { SearchBar } from "@/src/components/Common/SearchBar";
 import { productsService } from "@/src/services/products.api";
 import { Product, Category, ProductCreate, ProductUpdate } from "@/src/types";
+import { Button } from "@/src/components/ui/button";
+import { Card, CardContent } from "@/src/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/src/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/src/components/ui/select";
+import { Input } from "@/src/components/ui/input";
+import { Label } from "@/src/components/ui/label";
+import { Badge } from "@/src/components/ui/badge";
+import { Tabs, TabsList, TabsTrigger } from "@/src/components/ui/tabs";
+import { LayoutGrid, Table2, Filter, X, Plus } from "lucide-react";
+import { useToast } from "@/src/components/ui/use-toast";
 
 type ViewMode = "card" | "table";
 type SortField = "name" | "price" | "stock_quantity" | "created_at";
@@ -60,12 +86,14 @@ export default function ProductsPage() {
     useState<Product | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
 
+  const { toast } = useToast();
+
   const fetchProducts = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
 
-      const params: Record<string, any> = {
+      const params: Record<string, string | number> = {
         skip: (currentPage - 1) * pageSize,
         limit: pageSize,
       };
@@ -79,23 +107,35 @@ export default function ProductsPage() {
       }
 
       const response = await productsService.getProducts(params);
-      setProducts(response.items);
-      setTotalPages(response.total_pages);
-      setTotalItems(response.total);
-    } catch (err: any) {
-      console.error("failed to fetch products:", err);
-      setError(err.message || "failed to load products");
+      const productsList = Array.isArray(response)
+        ? response
+        : Array.isArray(response?.items)
+        ? response.items
+        : [];
+      setProducts(productsList);
+      setTotalPages(response?.total_pages || 1);
+      setTotalItems(response?.total || productsList.length);
+    } catch (err: unknown) {
+      const error = err as { message?: string };
+      console.error("Failed to fetch products:", err);
+      setError(error.message || "Failed to load products");
+      setProducts([]);
+      toast({
+        title: "Error",
+        description: error.message || "Failed to load products",
+        variant: "destructive",
+      });
     } finally {
       setLoading(false);
     }
-  }, [currentPage, filters.search, filters.categoryId]);
+  }, [currentPage, filters.search, filters.categoryId, toast]);
 
   const fetchCategories = useCallback(async () => {
     try {
       const response = await productsService.getCategories();
       setCategories(response);
-    } catch (err: any) {
-      console.error("failed to fetch categories:", err);
+    } catch (err: unknown) {
+      console.error("Failed to fetch categories:", err);
     }
   }, []);
 
@@ -105,6 +145,9 @@ export default function ProductsPage() {
   }, [fetchProducts, fetchCategories]);
 
   const filteredAndSortedProducts = useMemo(() => {
+    if (!Array.isArray(products)) {
+      return [];
+    }
     let result = [...products];
 
     if (filters.priceMin !== null) {
@@ -219,16 +262,29 @@ export default function ProductsPage() {
       setFormLoading(true);
 
       if (editingProduct) {
-        await productsService.updateProduct(Number(editingProduct.id), data);
+        await productsService.updateProduct(editingProduct.id, data);
+        toast({
+          title: "Success",
+          description: "Product updated successfully",
+        });
       } else {
         await productsService.createProduct(data as ProductCreate);
+        toast({
+          title: "Success",
+          description: "Product created successfully",
+        });
       }
 
       closeModal();
       fetchProducts();
-    } catch (err: any) {
-      console.error("failed to save product:", err);
-      alert(err.message || "failed to save product");
+    } catch (err: unknown) {
+      const error = err as { message?: string };
+      console.error("Failed to save product:", err);
+      toast({
+        title: "Error",
+        description: error.message || "Failed to save product",
+        variant: "destructive",
+      });
     } finally {
       setFormLoading(false);
     }
@@ -247,12 +303,21 @@ export default function ProductsPage() {
 
     try {
       setDeleteLoading(true);
-      await productsService.deleteProduct(Number(deleteConfirmProduct.id));
+      await productsService.deleteProduct(deleteConfirmProduct.id);
+      toast({
+        title: "Success",
+        description: "Product deleted successfully",
+      });
       closeDeleteConfirm();
       fetchProducts();
-    } catch (err: any) {
-      console.error("failed to delete product:", err);
-      alert(err.message || "failed to delete product");
+    } catch (err: unknown) {
+      const error = err as { message?: string };
+      console.error("Failed to delete product:", err);
+      toast({
+        title: "Error",
+        description: error.message || "Failed to delete product",
+        variant: "destructive",
+      });
     } finally {
       setDeleteLoading(false);
     }
@@ -281,348 +346,319 @@ export default function ProductsPage() {
 
   return (
     <ProtectedRoute>
-      <div className="min-h-screen bg-white">
-        <div className="p-6">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
+      <MainLayout>
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.3 }}
+          className="space-y-6"
+        >
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div>
-              <h1 className="text-2xl font-bold">products</h1>
-              <p className="text-sm text-gray-600">
+              <h1 className="text-3xl font-bold tracking-tight">Products</h1>
+              <p className="text-muted-foreground mt-1">
                 {totalItems} product{totalItems !== 1 ? "s" : ""} total
               </p>
             </div>
-            <button
-              onClick={openCreateModal}
-              className="px-4 py-2 bg-black text-white hover:bg-gray-800 transition-colors flex items-center gap-2"
-            >
-              <svg
-                className="w-5 h-5"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M12 6v6m0 0v6m0-6h6m-6 0H6"
-                />
-              </svg>
-              add product
-            </button>
+            <Button onClick={openCreateModal}>
+              <Plus className="mr-2 h-4 w-4" />
+              Add Product
+            </Button>
           </div>
 
-          <div className="flex flex-col lg:flex-row items-start lg:items-center gap-4 mb-6">
+          <div className="flex flex-col lg:flex-row items-start lg:items-center gap-4">
             <div className="flex-1 w-full lg:max-w-md">
               <SearchBar
                 onSearch={handleSearch}
-                placeholder="search products..."
+                placeholder="Search products..."
                 defaultValue={filters.search}
               />
             </div>
 
             <div className="flex items-center gap-2">
-              <button
+              <Button
+                variant={
+                  showFilters || hasActiveFilters ? "default" : "outline"
+                }
                 onClick={() => setShowFilters(!showFilters)}
-                className={`px-4 py-2 border border-black flex items-center gap-2 transition-colors ${
-                  showFilters || hasActiveFilters
-                    ? "bg-black text-white"
-                    : "hover:bg-gray-100"
-                }`}
               >
-                <svg
-                  className="w-5 h-5"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"
-                  />
-                </svg>
-                filters
+                <Filter className="mr-2 h-4 w-4" />
+                Filters
                 {hasActiveFilters && (
-                  <span className="w-2 h-2 bg-white rounded-full" />
+                  <Badge variant="secondary" className="ml-2">
+                    {
+                      [
+                        filters.categoryId !== null,
+                        filters.priceMin !== null,
+                        filters.priceMax !== null,
+                        filters.stockStatus !== "all",
+                      ].filter(Boolean).length
+                    }
+                  </Badge>
                 )}
-              </button>
+              </Button>
 
-              <div className="flex border border-black">
-                <button
-                  onClick={() => setViewMode("card")}
-                  className={`p-2 transition-colors ${
-                    viewMode === "card"
-                      ? "bg-black text-white"
-                      : "hover:bg-gray-100"
-                  }`}
-                  aria-label="card view"
-                >
-                  <svg
-                    className="w-5 h-5"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"
-                    />
-                  </svg>
-                </button>
-                <button
-                  onClick={() => setViewMode("table")}
-                  className={`p-2 transition-colors ${
-                    viewMode === "table"
-                      ? "bg-black text-white"
-                      : "hover:bg-gray-100"
-                  }`}
-                  aria-label="table view"
-                >
-                  <svg
-                    className="w-5 h-5"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M4 6h16M4 10h16M4 14h16M4 18h16"
-                    />
-                  </svg>
-                </button>
-              </div>
+              <Tabs
+                value={viewMode}
+                onValueChange={(v) => setViewMode(v as ViewMode)}
+              >
+                <TabsList>
+                  <TabsTrigger value="card">
+                    <LayoutGrid className="h-4 w-4" />
+                  </TabsTrigger>
+                  <TabsTrigger value="table">
+                    <Table2 className="h-4 w-4" />
+                  </TabsTrigger>
+                </TabsList>
+              </Tabs>
             </div>
           </div>
 
-          {showFilters && (
-            <div className="border border-black p-4 mb-6 bg-gray-50">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="font-semibold">filters</h3>
-                {hasActiveFilters && (
-                  <button
-                    onClick={clearFilters}
-                    className="text-sm text-gray-600 hover:text-black underline"
-                  >
-                    clear all
-                  </button>
-                )}
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div>
-                  <label className="block text-sm font-medium mb-1">
-                    category
-                  </label>
-                  <select
-                    value={filters.categoryId || ""}
-                    onChange={(e) =>
-                      setFilters((prev) => ({
-                        ...prev,
-                        categoryId: e.target.value
-                          ? parseInt(e.target.value, 10)
-                          : null,
-                      }))
-                    }
-                    className="w-full px-3 py-2 border border-black bg-white focus:outline-none focus:ring-2 focus:ring-black"
-                  >
-                    <option value="">all categories</option>
-                    {categories.map((cat) => (
-                      <option key={cat.id} value={cat.id}>
-                        {cat.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+          <AnimatePresence>
+            {showFilters && (
+              <motion.div
+                initial={{ height: 0, opacity: 0 }}
+                animate={{ height: "auto", opacity: 1 }}
+                exit={{ height: 0, opacity: 0 }}
+                transition={{ duration: 0.2 }}
+                className="overflow-hidden"
+              >
+                <Card>
+                  <CardContent className="pt-6">
+                    <div className="flex items-center justify-between mb-4">
+                      <h3 className="font-semibold">Filters</h3>
+                      {hasActiveFilters && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={clearFilters}
+                        >
+                          <X className="mr-2 h-4 w-4" />
+                          Clear all
+                        </Button>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                      <div className="space-y-2">
+                        <Label>Category</Label>
+                        <Select
+                          value={filters.categoryId?.toString() || "all"}
+                          onValueChange={(value) =>
+                            setFilters((prev) => ({
+                              ...prev,
+                              categoryId:
+                                value && value !== "all"
+                                  ? parseInt(value, 10)
+                                  : null,
+                            }))
+                          }
+                        >
+                          <SelectTrigger>
+                            <SelectValue placeholder="All categories" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="all">All categories</SelectItem>
+                            {categories.map((cat) => (
+                              <SelectItem
+                                key={cat.id}
+                                value={cat.id.toString()}
+                              >
+                                {cat.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
 
-                <div>
-                  <label className="block text-sm font-medium mb-1">
-                    price range
-                  </label>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="number"
-                      placeholder="min"
-                      value={filters.priceMin ?? ""}
-                      onChange={(e) =>
-                        setFilters((prev) => ({
-                          ...prev,
-                          priceMin: e.target.value
-                            ? parseFloat(e.target.value)
-                            : null,
-                        }))
-                      }
-                      className="w-full px-3 py-2 border border-black focus:outline-none focus:ring-2 focus:ring-black"
-                    />
-                    <span>-</span>
-                    <input
-                      type="number"
-                      placeholder="max"
-                      value={filters.priceMax ?? ""}
-                      onChange={(e) =>
-                        setFilters((prev) => ({
-                          ...prev,
-                          priceMax: e.target.value
-                            ? parseFloat(e.target.value)
-                            : null,
-                        }))
-                      }
-                      className="w-full px-3 py-2 border border-black focus:outline-none focus:ring-2 focus:ring-black"
-                    />
-                  </div>
-                </div>
+                      <div className="space-y-2">
+                        <Label>Price Range</Label>
+                        <div className="flex items-center gap-2">
+                          <Input
+                            type="number"
+                            placeholder="Min"
+                            value={filters.priceMin ?? ""}
+                            onChange={(e) =>
+                              setFilters((prev) => ({
+                                ...prev,
+                                priceMin: e.target.value
+                                  ? parseFloat(e.target.value)
+                                  : null,
+                              }))
+                            }
+                          />
+                          <span>-</span>
+                          <Input
+                            type="number"
+                            placeholder="Max"
+                            value={filters.priceMax ?? ""}
+                            onChange={(e) =>
+                              setFilters((prev) => ({
+                                ...prev,
+                                priceMax: e.target.value
+                                  ? parseFloat(e.target.value)
+                                  : null,
+                              }))
+                            }
+                          />
+                        </div>
+                      </div>
 
-                <div>
-                  <label className="block text-sm font-medium mb-1">
-                    stock status
-                  </label>
-                  <select
-                    value={filters.stockStatus}
-                    onChange={(e) =>
-                      setFilters((prev) => ({
-                        ...prev,
-                        stockStatus: e.target.value as StockFilter,
-                      }))
-                    }
-                    className="w-full px-3 py-2 border border-black bg-white focus:outline-none focus:ring-2 focus:ring-black"
-                  >
-                    <option value="all">all</option>
-                    <option value="in-stock">in stock</option>
-                    <option value="low-stock">low stock</option>
-                    <option value="out-of-stock">out of stock</option>
-                  </select>
-                </div>
+                      <div className="space-y-2">
+                        <Label>Stock Status</Label>
+                        <Select
+                          value={filters.stockStatus}
+                          onValueChange={(value) =>
+                            setFilters((prev) => ({
+                              ...prev,
+                              stockStatus: value as StockFilter,
+                            }))
+                          }
+                        >
+                          <SelectTrigger>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="all">All</SelectItem>
+                            <SelectItem value="in-stock">In Stock</SelectItem>
+                            <SelectItem value="low-stock">Low Stock</SelectItem>
+                            <SelectItem value="out-of-stock">
+                              Out of Stock
+                            </SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
 
-                <div>
-                  <label className="block text-sm font-medium mb-1">
-                    sort by
-                  </label>
-                  <select
-                    value={`${sortField}-${sortDirection}`}
-                    onChange={(e) => {
-                      const [field, direction] = e.target.value.split("-") as [
-                        SortField,
-                        SortDirection
-                      ];
-                      setSortField(field);
-                      setSortDirection(direction);
-                    }}
-                    className="w-full px-3 py-2 border border-black bg-white focus:outline-none focus:ring-2 focus:ring-black"
-                  >
-                    <option value="name-asc">name (a-z)</option>
-                    <option value="name-desc">name (z-a)</option>
-                    <option value="price-asc">price (low to high)</option>
-                    <option value="price-desc">price (high to low)</option>
-                    <option value="stock_quantity-asc">
-                      stock (low to high)
-                    </option>
-                    <option value="stock_quantity-desc">
-                      stock (high to low)
-                    </option>
-                  </select>
-                </div>
-              </div>
-            </div>
-          )}
+                      <div className="space-y-2">
+                        <Label>Sort By</Label>
+                        <Select
+                          value={`${sortField}-${sortDirection}`}
+                          onValueChange={(value) => {
+                            const [field, direction] = value.split("-") as [
+                              SortField,
+                              SortDirection
+                            ];
+                            setSortField(field);
+                            setSortDirection(direction);
+                          }}
+                        >
+                          <SelectTrigger>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="name-asc">Name (A-Z)</SelectItem>
+                            <SelectItem value="name-desc">
+                              Name (Z-A)
+                            </SelectItem>
+                            <SelectItem value="price-asc">
+                              Price (Low to High)
+                            </SelectItem>
+                            <SelectItem value="price-desc">
+                              Price (High to Low)
+                            </SelectItem>
+                            <SelectItem value="stock_quantity-asc">
+                              Stock (Low to High)
+                            </SelectItem>
+                            <SelectItem value="stock_quantity-desc">
+                              Stock (High to Low)
+                            </SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           {selectedProducts.size > 0 && (
-            <div className="flex items-center gap-4 p-4 mb-6 bg-gray-100 border border-black">
-              <span className="text-sm font-medium">
-                {selectedProducts.size} product
-                {selectedProducts.size !== 1 ? "s" : ""} selected
-              </span>
-              <button
-                onClick={() => setSelectedProducts(new Set())}
-                className="text-sm text-gray-600 hover:text-black underline"
-              >
-                deselect all
-              </button>
-              <div className="ml-auto flex items-center gap-2">
-                <button className="px-3 py-1 border border-black hover:bg-black hover:text-white transition-colors text-sm">
-                  bulk edit
-                </button>
-                <button className="px-3 py-1 border border-red-600 text-red-600 hover:bg-red-600 hover:text-white transition-colors text-sm">
-                  delete selected
-                </button>
-              </div>
-            </div>
+            <Card>
+              <CardContent className="pt-6">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-medium">
+                    {selectedProducts.size} product
+                    {selectedProducts.size !== 1 ? "s" : ""} selected
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setSelectedProducts(new Set())}
+                    >
+                      Deselect all
+                    </Button>
+                    <Button variant="outline" size="sm">
+                      Bulk edit
+                    </Button>
+                    <Button variant="destructive" size="sm">
+                      Delete selected
+                    </Button>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
           )}
 
           {loading ? (
             <div className="flex items-center justify-center py-20">
-              <LoadingSpinner size="lg" text="loading products..." />
+              <LoadingSpinner size="lg" text="Loading products..." />
             </div>
           ) : error ? (
-            <div className="flex flex-col items-center justify-center py-20">
-              <p className="text-red-600 mb-4">{error}</p>
-              <button
-                onClick={fetchProducts}
-                className="px-4 py-2 border border-black hover:bg-black hover:text-white transition-colors"
-              >
-                try again
-              </button>
-            </div>
+            <ErrorMessage message={error} onRetry={fetchProducts} />
           ) : filteredAndSortedProducts.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-20 border border-dashed border-gray-300">
-              <svg
-                className="w-16 h-16 text-gray-300 mb-4"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={1}
-                  d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"
-                />
-              </svg>
-              <p className="text-gray-500 mb-4">no products found</p>
-              {hasActiveFilters && (
-                <button
-                  onClick={clearFilters}
-                  className="px-4 py-2 border border-black hover:bg-black hover:text-white transition-colors"
-                >
-                  clear filters
-                </button>
-              )}
-            </div>
+            <Card>
+              <CardContent className="pt-6">
+                <div className="flex flex-col items-center justify-center py-20">
+                  <p className="text-muted-foreground mb-4">
+                    No products found
+                  </p>
+                  {hasActiveFilters && (
+                    <Button variant="outline" onClick={clearFilters}>
+                      Clear filters
+                    </Button>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
           ) : viewMode === "card" ? (
             <>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-                {filteredAndSortedProducts.map((product) => (
-                  <ProductCard
+                {filteredAndSortedProducts.map((product, index) => (
+                  <motion.div
                     key={product.id}
-                    product={product}
-                    onEdit={openEditModal}
-                    onDelete={openDeleteConfirm}
-                    onClick={handleProductClick}
-                  />
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: index * 0.05 }}
+                  >
+                    <ProductCard
+                      product={product}
+                      onEdit={openEditModal}
+                      onDelete={openDeleteConfirm}
+                      onClick={handleProductClick}
+                    />
+                  </motion.div>
                 ))}
               </div>
 
               {totalPages > 1 && (
-                <div className="flex items-center justify-center gap-2 mt-8">
-                  <button
+                <div className="flex items-center justify-center gap-2">
+                  <Button
+                    variant="outline"
                     onClick={() => handlePageChange(currentPage - 1)}
                     disabled={currentPage === 1}
-                    className="px-4 py-2 border border-black hover:bg-black hover:text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                   >
-                    previous
-                  </button>
-                  <span className="px-4 py-2">
-                    page {currentPage} of {totalPages}
+                    Previous
+                  </Button>
+                  <span className="px-4 py-2 text-sm text-muted-foreground">
+                    Page {currentPage} of {totalPages}
                   </span>
-                  <button
+                  <Button
+                    variant="outline"
                     onClick={() => handlePageChange(currentPage + 1)}
                     disabled={currentPage === totalPages}
-                    className="px-4 py-2 border border-black hover:bg-black hover:text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                   >
-                    next
-                  </button>
+                    Next
+                  </Button>
                 </div>
               )}
             </>
@@ -642,118 +678,73 @@ export default function ProductsPage() {
               onSort={handleSort}
             />
           )}
-        </div>
 
-        {isModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center">
-            <div
-              className="absolute inset-0 bg-black bg-opacity-50"
-              onClick={closeModal}
-            />
-            <div className="relative bg-white w-full max-w-2xl max-h-[90vh] overflow-y-auto m-4 border border-black">
-              <div className="sticky top-0 bg-white border-b border-black p-4 flex items-center justify-between">
-                <h2 className="text-xl font-bold">
-                  {editingProduct ? "edit product" : "add new product"}
-                </h2>
-                <button
-                  onClick={closeModal}
-                  className="p-2 hover:bg-gray-100 transition-colors"
-                  aria-label="close modal"
+          <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
+            <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+              <DialogHeader>
+                <DialogTitle>
+                  {editingProduct ? "Edit Product" : "Add New Product"}
+                </DialogTitle>
+                <DialogDescription>
+                  {editingProduct
+                    ? "Update the product information below."
+                    : "Fill in the details to create a new product."}
+                </DialogDescription>
+              </DialogHeader>
+              <ProductForm
+                initialData={
+                  editingProduct
+                    ? {
+                        name: editingProduct.name,
+                        description: editingProduct.description,
+                        price: editingProduct.price,
+                        sku: editingProduct.sku,
+                        stock_quantity: editingProduct.stock_quantity,
+                      }
+                    : null
+                }
+                categories={categories}
+                onSubmit={handleFormSubmit}
+                onCancel={closeModal}
+                isLoading={formLoading}
+                isEditMode={!!editingProduct}
+              />
+            </DialogContent>
+          </Dialog>
+
+          <Dialog
+            open={!!deleteConfirmProduct}
+            onOpenChange={closeDeleteConfirm}
+          >
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Delete Product</DialogTitle>
+                <DialogDescription>
+                  Are you sure you want to delete &quot;
+                  {deleteConfirmProduct?.name}
+                  &quot;? This action cannot be undone.
+                </DialogDescription>
+              </DialogHeader>
+              <DialogFooter>
+                <Button
+                  variant="outline"
+                  onClick={closeDeleteConfirm}
+                  disabled={deleteLoading}
                 >
-                  <svg
-                    className="w-5 h-5"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M6 18L18 6M6 6l12 12"
-                    />
-                  </svg>
-                </button>
-              </div>
-              <div className="p-6">
-                <ProductForm
-                  initialData={
-                    editingProduct
-                      ? {
-                          name: editingProduct.name,
-                          description: editingProduct.description,
-                          price: editingProduct.price,
-                          sku: editingProduct.sku,
-                          stock_quantity: editingProduct.stock_quantity,
-                        }
-                      : null
-                  }
-                  categories={categories}
-                  onSubmit={handleFormSubmit}
-                  onCancel={closeModal}
-                  isLoading={formLoading}
-                  isEditMode={!!editingProduct}
-                />
-              </div>
-            </div>
-          </div>
-        )}
-
-        {deleteConfirmProduct && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center">
-            <div
-              className="absolute inset-0 bg-black bg-opacity-50"
-              onClick={closeDeleteConfirm}
-            />
-            <div className="relative bg-white w-full max-w-md m-4 border border-black">
-              <div className="p-6">
-                <h2 className="text-xl font-bold mb-4">delete product</h2>
-                <p className="text-gray-600 mb-6">
-                  are you sure you want to delete "{deleteConfirmProduct.name}"?
-                  this action cannot be undone.
-                </p>
-                <div className="flex items-center justify-end gap-4">
-                  <button
-                    onClick={closeDeleteConfirm}
-                    disabled={deleteLoading}
-                    className="px-4 py-2 border border-black hover:bg-gray-100 transition-colors disabled:opacity-50"
-                  >
-                    cancel
-                  </button>
-                  <button
-                    onClick={handleDelete}
-                    disabled={deleteLoading}
-                    className="px-4 py-2 bg-red-600 text-white hover:bg-red-700 transition-colors disabled:opacity-50 flex items-center gap-2"
-                  >
-                    {deleteLoading && (
-                      <svg
-                        className="w-4 h-4 animate-spin"
-                        fill="none"
-                        viewBox="0 0 24 24"
-                      >
-                        <circle
-                          className="opacity-25"
-                          cx="12"
-                          cy="12"
-                          r="10"
-                          stroke="currentColor"
-                          strokeWidth="4"
-                        />
-                        <path
-                          className="opacity-75"
-                          fill="currentColor"
-                          d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                        />
-                      </svg>
-                    )}
-                    delete
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
+                  Cancel
+                </Button>
+                <Button
+                  variant="destructive"
+                  onClick={handleDelete}
+                  disabled={deleteLoading}
+                >
+                  {deleteLoading ? "Deleting..." : "Delete"}
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        </motion.div>
+      </MainLayout>
     </ProtectedRoute>
   );
 }

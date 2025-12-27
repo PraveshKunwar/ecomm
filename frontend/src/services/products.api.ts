@@ -20,7 +20,7 @@ export const productsService = {
     );
     return response.data;
   },
-  getProduct: async (id: number): Promise<Product> => {
+  getProduct: async (id: string | number): Promise<Product> => {
     const response = await productsApi.get<Product>(`/products/${id}`);
     return response.data;
   },
@@ -29,12 +29,12 @@ export const productsService = {
     return response.data;
   },
 
-  updateProduct: async (id: number, data: ProductUpdate): Promise<Product> => {
+  updateProduct: async (id: string | number, data: ProductUpdate): Promise<Product> => {
     const response = await productsApi.put<Product>(`/products/${id}`, data);
     return response.data;
   },
 
-  deleteProduct: async (id: number): Promise<void> => {
+  deleteProduct: async (id: string | number): Promise<void> => {
     await productsApi.delete(`/products/${id}`);
   },
 
@@ -44,7 +44,7 @@ export const productsService = {
   },
 
   reserveInventory: async (
-    productId: number,
+    productId: string | number,
     quantity: number,
     orderId: string
   ): Promise<void> => {
@@ -55,7 +55,7 @@ export const productsService = {
   },
 
   releaseInventory: async (
-    productId: number,
+    productId: string | number,
     quantity: number,
     orderId: string
   ): Promise<void> => {

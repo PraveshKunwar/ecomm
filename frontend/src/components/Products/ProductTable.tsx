@@ -1,7 +1,21 @@
 "use client";
 
 import { useState } from "react";
+import { motion } from "framer-motion";
 import { Product } from "@/src/types";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/src/components/ui/table";
+import { Button } from "@/src/components/ui/button";
+import { Badge } from "@/src/components/ui/badge";
+import { Checkbox } from "@/src/components/ui/checkbox";
+import { Edit, Trash2, ArrowUpDown, ArrowUp, ArrowDown } from "lucide-react";
+import { cn } from "@/src/lib/utils";
 
 type SortField = "name" | "price" | "stock_quantity" | "created_at";
 type SortDirection = "asc" | "desc";
@@ -28,25 +42,25 @@ const getStockStatus = (quantity: number): StockStatus => {
   return "in-stock";
 };
 
-const getStockBadgeStyles = (status: StockStatus): string => {
+const getStockBadgeVariant = (status: StockStatus): "default" | "secondary" | "destructive" => {
   switch (status) {
     case "in-stock":
-      return "bg-green-100 text-green-800";
+      return "default";
     case "low-stock":
-      return "bg-yellow-100 text-yellow-800";
+      return "secondary";
     case "out-of-stock":
-      return "bg-red-100 text-red-800";
+      return "destructive";
   }
 };
 
 const getStockLabel = (status: StockStatus): string => {
   switch (status) {
     case "in-stock":
-      return "in stock";
+      return "In Stock";
     case "low-stock":
-      return "low stock";
+      return "Low Stock";
     case "out-of-stock":
-      return "out of stock";
+      return "Out of Stock";
   }
 };
 
@@ -71,36 +85,12 @@ export const ProductTable = ({
 
   const SortIcon = ({ field }: { field: SortField }) => {
     if (sortField !== field) {
-      return (
-        <svg
-          className="w-4 h-4 text-gray-400"
-          fill="none"
-          stroke="currentColor"
-          viewBox="0 0 24 24"
-        >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={2}
-            d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4"
-          />
-        </svg>
-      );
+      return <ArrowUpDown className="h-4 w-4 text-muted-foreground" />;
     }
-    return (
-      <svg
-        className="w-4 h-4"
-        fill="none"
-        stroke="currentColor"
-        viewBox="0 0 24 24"
-      >
-        <path
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={2}
-          d={sortDirection === "asc" ? "M5 15l7-7 7 7" : "M19 9l-7 7-7-7"}
-        />
-      </svg>
+    return sortDirection === "asc" ? (
+      <ArrowUp className="h-4 w-4" />
+    ) : (
+      <ArrowDown className="h-4 w-4" />
     );
   };
 
@@ -116,17 +106,18 @@ export const ProductTable = ({
 
     if (startPage > 1) {
       buttons.push(
-        <button
+        <Button
           key={1}
+          variant="outline"
+          size="sm"
           onClick={() => onPageChange(1)}
-          className="px-3 py-1 border border-black hover:bg-black hover:text-white transition-colors"
         >
           1
-        </button>
+        </Button>
       );
       if (startPage > 2) {
         buttons.push(
-          <span key="ellipsis-start" className="px-2">
+          <span key="ellipsis-start" className="px-2 text-muted-foreground">
             ...
           </span>
         );
@@ -135,36 +126,34 @@ export const ProductTable = ({
 
     for (let i = startPage; i <= endPage; i++) {
       buttons.push(
-        <button
+        <Button
           key={i}
+          variant={currentPage === i ? "default" : "outline"}
+          size="sm"
           onClick={() => onPageChange(i)}
-          className={`px-3 py-1 border border-black transition-colors ${
-            currentPage === i
-              ? "bg-black text-white"
-              : "hover:bg-black hover:text-white"
-          }`}
         >
           {i}
-        </button>
+        </Button>
       );
     }
 
     if (endPage < totalPages) {
       if (endPage < totalPages - 1) {
         buttons.push(
-          <span key="ellipsis-end" className="px-2">
+          <span key="ellipsis-end" className="px-2 text-muted-foreground">
             ...
           </span>
         );
       }
       buttons.push(
-        <button
+        <Button
           key={totalPages}
+          variant="outline"
+          size="sm"
           onClick={() => onPageChange(totalPages)}
-          className="px-3 py-1 border border-black hover:bg-black hover:text-white transition-colors"
         >
           {totalPages}
-        </button>
+        </Button>
       );
     }
 
@@ -172,185 +161,172 @@ export const ProductTable = ({
   };
 
   return (
-    <div className="border border-black bg-white">
+    <div className="rounded-md border">
       <div className="overflow-x-auto">
-        <table className="w-full">
-          <thead>
-            <tr className="border-b border-black bg-gray-50">
-              <th className="p-4 text-left w-12">
-                <input
-                  type="checkbox"
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="w-12">
+                <Checkbox
                   checked={allSelected}
                   ref={(el) => {
                     if (el) el.indeterminate = someSelected;
                   }}
-                  onChange={(e) => onSelectAll(e.target.checked)}
-                  className="w-4 h-4 accent-black"
+                  onCheckedChange={(checked) => onSelectAll(checked as boolean)}
                 />
-              </th>
-              <th className="p-4 text-left">
-                <button
+              </TableHead>
+              <TableHead>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-8 gap-2"
                   onClick={() => onSort("name")}
-                  className="flex items-center gap-2 font-semibold hover:text-gray-600"
                 >
-                  name
+                  Name
                   <SortIcon field="name" />
-                </button>
-              </th>
-              <th className="p-4 text-left">sku</th>
-              <th className="p-4 text-left">category</th>
-              <th className="p-4 text-left">
-                <button
+                </Button>
+              </TableHead>
+              <TableHead>SKU</TableHead>
+              <TableHead>Category</TableHead>
+              <TableHead>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-8 gap-2"
                   onClick={() => onSort("price")}
-                  className="flex items-center gap-2 font-semibold hover:text-gray-600"
                 >
-                  price
+                  Price
                   <SortIcon field="price" />
-                </button>
-              </th>
-              <th className="p-4 text-left">
-                <button
+                </Button>
+              </TableHead>
+              <TableHead>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-8 gap-2"
                   onClick={() => onSort("stock_quantity")}
-                  className="flex items-center gap-2 font-semibold hover:text-gray-600"
                 >
-                  stock
+                  Stock
                   <SortIcon field="stock_quantity" />
-                </button>
-              </th>
-              <th className="p-4 text-left">status</th>
-              <th className="p-4 text-right">actions</th>
-            </tr>
-          </thead>
-          <tbody>
+                </Button>
+              </TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead className="text-right">Actions</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {products.map((product) => {
               const stockStatus = getStockStatus(product.stock_quantity);
-              const badgeStyles = getStockBadgeStyles(stockStatus);
+              const badgeVariant = getStockBadgeVariant(stockStatus);
               const stockLabel = getStockLabel(stockStatus);
               const isSelected = selectedProducts.has(product.id);
 
               return (
-                <tr
+                <motion.tr
                   key={product.id}
-                  className={`border-b border-gray-200 hover:bg-gray-50 ${
-                    isSelected ? "bg-blue-50" : ""
-                  }`}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  className={cn(
+                    "border-b transition-colors hover:bg-muted/50",
+                    isSelected && "bg-muted"
+                  )}
                 >
-                  <td className="p-4">
-                    <input
-                      type="checkbox"
+                  <TableCell>
+                    <Checkbox
                       checked={isSelected}
-                      onChange={(e) =>
-                        onSelectProduct(product.id, e.target.checked)
+                      onCheckedChange={(checked) =>
+                        onSelectProduct(product.id, checked as boolean)
                       }
-                      className="w-4 h-4 accent-black"
                     />
-                  </td>
-                  <td className="p-4">
+                  </TableCell>
+                  <TableCell>
                     <div className="font-medium">{product.name}</div>
                     {product.description && (
-                      <div className="text-sm text-gray-500 line-clamp-1">
+                      <div className="text-sm text-muted-foreground line-clamp-1">
                         {product.description}
                       </div>
                     )}
-                  </td>
-                  <td className="p-4 text-sm text-gray-600">{product.sku}</td>
-                  <td className="p-4">
+                  </TableCell>
+                  <TableCell className="text-sm text-muted-foreground">
+                    {product.sku}
+                  </TableCell>
+                  <TableCell>
                     {product.category && (
-                      <span className="px-2 py-1 text-xs bg-gray-100 border border-gray-300">
+                      <Badge variant="outline" className="text-xs">
                         {product.category}
-                      </span>
+                      </Badge>
                     )}
-                  </td>
-                  <td className="p-4 font-medium">
+                  </TableCell>
+                  <TableCell className="font-medium">
                     ${product.price.toFixed(2)}
-                  </td>
-                  <td className="p-4">{product.stock_quantity}</td>
-                  <td className="p-4">
-                    <span
-                      className={`px-2 py-1 text-xs font-medium ${badgeStyles}`}
-                    >
+                  </TableCell>
+                  <TableCell>{product.stock_quantity}</TableCell>
+                  <TableCell>
+                    <Badge variant={badgeVariant} className="text-xs">
                       {stockLabel}
-                    </span>
-                  </td>
-                  <td className="p-4">
+                    </Badge>
+                  </TableCell>
+                  <TableCell>
                     <div className="flex items-center justify-end gap-2">
-                      <button
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8"
                         onClick={() => onEdit(product)}
-                        className="p-2 border border-black hover:bg-black hover:text-white transition-colors"
-                        aria-label="edit product"
+                        aria-label="Edit product"
                       >
-                        <svg
-                          className="w-4 h-4"
-                          fill="none"
-                          stroke="currentColor"
-                          viewBox="0 0 24 24"
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth={2}
-                            d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
-                          />
-                        </svg>
-                      </button>
-                      <button
+                        <Edit className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8 text-destructive hover:text-destructive"
                         onClick={() => onDelete(product)}
-                        className="p-2 border border-black hover:bg-red-600 hover:border-red-600 hover:text-white transition-colors"
-                        aria-label="delete product"
+                        aria-label="Delete product"
                       >
-                        <svg
-                          className="w-4 h-4"
-                          fill="none"
-                          stroke="currentColor"
-                          viewBox="0 0 24 24"
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth={2}
-                            d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-                          />
-                        </svg>
-                      </button>
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
                     </div>
-                  </td>
-                </tr>
+                  </TableCell>
+                </motion.tr>
               );
             })}
             {products.length === 0 && (
-              <tr>
-                <td colSpan={8} className="p-8 text-center text-gray-500">
-                  no products found
-                </td>
-              </tr>
+              <TableRow>
+                <TableCell colSpan={8} className="h-24 text-center text-muted-foreground">
+                  No products found
+                </TableCell>
+              </TableRow>
             )}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
 
       {totalPages > 1 && (
-        <div className="flex items-center justify-between p-4 border-t border-black">
-          <div className="text-sm text-gray-600">
-            page {currentPage} of {totalPages}
+        <div className="flex items-center justify-between p-4 border-t">
+          <div className="text-sm text-muted-foreground">
+            Page {currentPage} of {totalPages}
           </div>
           <div className="flex items-center gap-2">
-            <button
+            <Button
+              variant="outline"
+              size="sm"
               onClick={() => onPageChange(currentPage - 1)}
               disabled={currentPage === 1}
-              className="px-3 py-1 border border-black hover:bg-black hover:text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              previous
-            </button>
+              Previous
+            </Button>
             <div className="flex items-center gap-1">
               {renderPaginationButtons()}
             </div>
-            <button
+            <Button
+              variant="outline"
+              size="sm"
               onClick={() => onPageChange(currentPage + 1)}
               disabled={currentPage === totalPages}
-              className="px-3 py-1 border border-black hover:bg-black hover:text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              next
-            </button>
+              Next
+            </Button>
           </div>
         </div>
       )}

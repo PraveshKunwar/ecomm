@@ -2,10 +2,18 @@
 
 import { useState, FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { motion } from "framer-motion";
 import { LoadingSpinner } from "@/src/components/Common/LoadingSpinner";
 import { authApi } from "@/src/services/api.client";
 import { authStore } from "@/src/store/auth.store";
 import { LoginResponse } from "@/src/types";
+import { Button } from "@/src/components/ui/button";
+import { Input } from "@/src/components/ui/input";
+import { Label } from "@/src/components/ui/label";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/src/components/ui/card";
+import { Alert, AlertDescription } from "@/src/components/ui/alert";
+import { AlertCircle } from "lucide-react";
+import Link from "next/link";
 
 export default function RegisterPage() {
   const [email, setEmail] = useState<string>("");
@@ -31,27 +39,27 @@ export default function RegisterPage() {
     } = {};
 
     if (!email) {
-      newErrors.email = "email is required";
+      newErrors.email = "Email is required";
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      newErrors.email = "invalid email format";
+      newErrors.email = "Invalid email format";
     }
 
     if (!fullName) {
-      newErrors.fullName = "full name is required";
+      newErrors.fullName = "Full name is required";
     } else if (fullName.length < 2) {
-      newErrors.fullName = "full name must be at least 2 characters";
+      newErrors.fullName = "Full name must be at least 2 characters";
     }
 
     if (!password) {
-      newErrors.password = "password is required";
+      newErrors.password = "Password is required";
     } else if (password.length < 6) {
-      newErrors.password = "password must be at least 6 characters";
+      newErrors.password = "Password must be at least 6 characters";
     }
 
     if (!confirmPassword) {
-      newErrors.confirmPassword = "please confirm your password";
+      newErrors.confirmPassword = "Please confirm your password";
     } else if (password !== confirmPassword) {
-      newErrors.confirmPassword = "passwords do not match";
+      newErrors.confirmPassword = "Passwords do not match";
     }
 
     setErrors(newErrors);
@@ -73,26 +81,24 @@ export default function RegisterPage() {
         full_name: fullName,
       });
 
-      // save tokens and user
       authStore.saveToken(
         response.data.access_token,
         response.data.refresh_token
       );
       authStore.setUser(response.data.user);
 
-      // redirect to dashboard
       router.push("/dashboard");
     } catch (err: unknown) {
       const error = err as {
         response?: { data?: { detail?: string; message?: string } };
         message?: string;
       };
-      console.error("registration failed:", err);
+      console.error("Registration failed:", err);
       setError(
         error.response?.data?.detail ||
           error.response?.data?.message ||
           error.message ||
-          "registration failed"
+          "Registration failed"
       );
     } finally {
       setIsLoading(false);
@@ -100,136 +106,115 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-white">
-      <div className="w-full max-w-md px-8">
-        <div className="text-center mb-8">
-          <h1 className="text-3xl font-semibold mb-2">create account</h1>
-          <p className="text-gray-600">sign up for e-commerce admin</p>
-        </div>
+    <div className="min-h-screen flex items-center justify-center bg-background p-4">
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.3 }}
+        className="w-full max-w-md"
+      >
+        <Card>
+          <CardHeader className="space-y-1 text-center">
+            <CardTitle className="text-3xl font-bold">Create Account</CardTitle>
+            <CardDescription>Sign up for E-commerce Admin</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="fullName">Full Name</Label>
+                <Input
+                  id="fullName"
+                  type="text"
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  placeholder="John Doe"
+                  disabled={isLoading}
+                  className={errors.fullName ? "border-destructive" : ""}
+                />
+                {errors.fullName && (
+                  <p className="text-sm text-destructive">{errors.fullName}</p>
+                )}
+              </div>
 
-        <form onSubmit={handleSubmit} className="space-y-6">
-          <div>
-            <label
-              htmlFor="fullName"
-              className="block text-sm font-medium mb-2"
-            >
-              full name
-            </label>
-            <input
-              id="fullName"
-              type="text"
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
-              className={`w-full px-4 py-3 border ${
-                errors.fullName ? "border-red-500" : "border-black"
-              } focus:outline-none focus:ring-2 focus:ring-black`}
-              disabled={isLoading}
-              placeholder="john doe"
-            />
-            {errors.fullName && (
-              <p className="mt-1 text-sm text-red-500">{errors.fullName}</p>
-            )}
-          </div>
+              <div className="space-y-2">
+                <Label htmlFor="email">Email</Label>
+                <Input
+                  id="email"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  disabled={isLoading}
+                  className={errors.email ? "border-destructive" : ""}
+                />
+                {errors.email && (
+                  <p className="text-sm text-destructive">{errors.email}</p>
+                )}
+              </div>
 
-          <div>
-            <label htmlFor="email" className="block text-sm font-medium mb-2">
-              email
-            </label>
-            <input
-              id="email"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className={`w-full px-4 py-3 border ${
-                errors.email ? "border-red-500" : "border-black"
-              } focus:outline-none focus:ring-2 focus:ring-black`}
-              disabled={isLoading}
-              placeholder="you@example.com"
-            />
-            {errors.email && (
-              <p className="mt-1 text-sm text-red-500">{errors.email}</p>
-            )}
-          </div>
+              <div className="space-y-2">
+                <Label htmlFor="password">Password</Label>
+                <Input
+                  id="password"
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  disabled={isLoading}
+                  className={errors.password ? "border-destructive" : ""}
+                />
+                {errors.password && (
+                  <p className="text-sm text-destructive">{errors.password}</p>
+                )}
+              </div>
 
-          <div>
-            <label
-              htmlFor="password"
-              className="block text-sm font-medium mb-2"
-            >
-              password
-            </label>
-            <input
-              id="password"
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className={`w-full px-4 py-3 border ${
-                errors.password ? "border-red-500" : "border-black"
-              } focus:outline-none focus:ring-2 focus:ring-black`}
-              disabled={isLoading}
-              placeholder="••••••••"
-            />
-            {errors.password && (
-              <p className="mt-1 text-sm text-red-500">{errors.password}</p>
-            )}
-          </div>
+              <div className="space-y-2">
+                <Label htmlFor="confirmPassword">Confirm Password</Label>
+                <Input
+                  id="confirmPassword"
+                  type="password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="••••••••"
+                  disabled={isLoading}
+                  className={errors.confirmPassword ? "border-destructive" : ""}
+                />
+                {errors.confirmPassword && (
+                  <p className="text-sm text-destructive">
+                    {errors.confirmPassword}
+                  </p>
+                )}
+              </div>
 
-          <div>
-            <label
-              htmlFor="confirmPassword"
-              className="block text-sm font-medium mb-2"
-            >
-              confirm password
-            </label>
-            <input
-              id="confirmPassword"
-              type="password"
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              className={`w-full px-4 py-3 border ${
-                errors.confirmPassword ? "border-red-500" : "border-black"
-              } focus:outline-none focus:ring-2 focus:ring-black`}
-              disabled={isLoading}
-              placeholder="••••••••"
-            />
-            {errors.confirmPassword && (
-              <p className="mt-1 text-sm text-red-500">
-                {errors.confirmPassword}
-              </p>
-            )}
-          </div>
+              {error && (
+                <Alert variant="destructive">
+                  <AlertCircle className="h-4 w-4" />
+                  <AlertDescription>{error}</AlertDescription>
+                </Alert>
+              )}
 
-          {error && (
-            <div className="p-4 border border-red-500 bg-red-50">
-              <p className="text-sm text-red-500">{error}</p>
-            </div>
-          )}
-
-          <button
-            type="submit"
-            disabled={isLoading}
-            className="w-full py-3 bg-black text-white hover:bg-gray-800 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
-          >
-            {isLoading ? (
-              <>
-                <LoadingSpinner size="sm" />
-                <span>creating account...</span>
-              </>
-            ) : (
-              "create account"
-            )}
-          </button>
-        </form>
-
-        <div className="mt-6 text-center">
-          <p className="text-sm text-gray-600">
-            already have an account?{" "}
-            <a href="/login" className="text-black font-medium hover:underline">
-              sign in
-            </a>
-          </p>
-        </div>
-      </div>
+              <Button type="submit" className="w-full" disabled={isLoading}>
+                {isLoading ? (
+                  <>
+                    <LoadingSpinner size="sm" />
+                    <span className="ml-2">Creating account...</span>
+                  </>
+                ) : (
+                  "Create Account"
+                )}
+              </Button>
+            </form>
+          </CardContent>
+          <CardFooter className="flex justify-center">
+            <p className="text-sm text-muted-foreground">
+              Already have an account?{" "}
+              <Link href="/login" className="text-primary hover:underline font-medium">
+                Sign in
+              </Link>
+            </p>
+          </CardFooter>
+        </Card>
+      </motion.div>
     </div>
   );
 }

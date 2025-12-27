@@ -82,9 +82,17 @@ export interface Category {
 
 export interface Cart {
   id: string;
-  user_id: string;
-  items: string[];
+  user_id?: string;
+  session_id?: string;
+  items: Array<{
+    product_id: string;
+    quantity: number;
+    unit_price?: number;
+    product_name?: string;
+  }>;
   total_amount: number;
+  created_at?: string;
+  updated_at?: string;
 }
 
 export interface Payment {

@@ -2,6 +2,15 @@
 
 import { usePathname } from "next/navigation";
 import Link from "next/link";
+import { motion } from "framer-motion";
+import { cn } from "@/src/lib/utils";
+import {
+  LayoutDashboard,
+  Package,
+  ShoppingCart,
+  Warehouse,
+} from "lucide-react";
+import { Sheet, SheetContent } from "@/src/components/ui/sheet";
 
 interface SidebarProps {
   isOpen?: boolean;
@@ -12,143 +21,88 @@ const menuItems = [
   {
     name: "Dashboard",
     path: "/dashboard",
-    icon: (
-      <svg
-        className="w-5 h-5"
-        fill="none"
-        stroke="currentColor"
-        viewBox="0 0 24 24"
-      >
-        <path
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={2}
-          d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"
-        />
-      </svg>
-    ),
+    icon: LayoutDashboard,
   },
   {
     name: "Products",
     path: "/products",
-    icon: (
-      <svg
-        className="w-5 h-5"
-        fill="none"
-        stroke="currentColor"
-        viewBox="0 0 24 24"
-      >
-        <path
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={2}
-          d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"
-        />
-      </svg>
-    ),
+    icon: Package,
   },
   {
     name: "Orders",
     path: "/orders",
-    icon: (
-      <svg
-        className="w-5 h-5"
-        fill="none"
-        stroke="currentColor"
-        viewBox="0 0 24 24"
-      >
-        <path
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={2}
-          d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"
-        />
-      </svg>
-    ),
+    icon: ShoppingCart,
   },
   {
     name: "Inventory",
     path: "/inventory",
-    icon: (
-      <svg
-        className="w-5 h-5"
-        fill="none"
-        stroke="currentColor"
-        viewBox="0 0 24 24"
-      >
-        <path
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={2}
-          d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"
-        />
-      </svg>
-    ),
+    icon: Warehouse,
   },
 ];
 
-export const Sidebar = ({ isOpen = true, onClose }: SidebarProps) => {
+const SidebarContent = ({ onClose }: { onClose?: () => void }) => {
   const pathname = usePathname();
 
   return (
-    <>
-      {isOpen && (
-        <div
-          className="fixed inset-0 bg-black bg-opacity-50 z-40 md:hidden"
-          onClick={onClose}
-        />
-      )}
+    <div className="flex h-full flex-col bg-white">
+      <div className="flex items-center justify-between border-b p-6">
+        <h1 className="text-xl font-semibold tracking-tight">E-commerce Admin</h1>
+      </div>
 
-      <aside
-        className={`fixed md:static inset-y-0 left-0 z-50 w-64 bg-white border-r border-black transform transition-transform duration-200 md:transform-none ${
-          isOpen ? "translate-x-0" : "-translate-x-full"
-        } md:translate-x-0`}
-      >
-        <div className="flex items-center justify-between p-6 border-b border-black">
-          <h1 className="text-xl font-semibold">E-commerce Admin</h1>
-          <button
-            onClick={onClose}
-            className="md:hidden p-2 hover:bg-gray-100"
-            aria-label="Close menu"
-          >
-            <svg
-              className="w-5 h-5"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
+      <nav className="flex-1 space-y-1 p-4">
+        {menuItems.map((item, index) => {
+          const isActive =
+            pathname === item.path || pathname.startsWith(item.path + "/");
+          const Icon = item.icon;
+
+          return (
+            <motion.div
+              key={item.path}
+              initial={{ opacity: 0, x: -20 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ delay: index * 0.1 }}
             >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M6 18L18 6M6 6l12 12"
-              />
-            </svg>
-          </button>
-        </div>
+              <Link
+                href={item.path}
+                onClick={onClose}
+                className={cn(
+                  "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all hover:bg-accent hover:text-accent-foreground",
+                  isActive
+                    ? "bg-accent text-accent-foreground shadow-sm"
+                    : "text-muted-foreground"
+                )}
+              >
+                <Icon className="h-5 w-5 shrink-0" />
+                <span>{item.name}</span>
+                {isActive && (
+                  <motion.div
+                    layoutId="activeIndicator"
+                    className="ml-auto h-1.5 w-1.5 rounded-full bg-primary shrink-0"
+                    transition={{ type: "spring", stiffness: 500, damping: 30 }}
+                  />
+                )}
+              </Link>
+            </motion.div>
+          );
+        })}
+      </nav>
+    </div>
+  );
+};
 
-        <nav className="p-4">
-          <ul className="space-y-2">
-            {menuItems.map((item) => {
-              const isActive =
-                pathname === item.path || pathname.startsWith(item.path + "/");
-              return (
-                <li key={item.path}>
-                  <Link
-                    href={item.path}
-                    onClick={onClose}
-                    className={`flex items-center gap-3 px-4 py-3 transition-colors ${
-                      isActive ? "bg-black text-white" : "hover:bg-gray-100"
-                    }`}
-                  >
-                    {item.icon}
-                    <span className="font-medium">{item.name}</span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </nav>
+export const Sidebar = ({ isOpen = true, onClose }: SidebarProps) => {
+  return (
+    <>
+      {/* Mobile Sidebar - Sheet */}
+      <Sheet open={isOpen} onOpenChange={onClose}>
+        <SheetContent side="left" className="w-64 p-0 md:hidden">
+          <SidebarContent onClose={onClose} />
+        </SheetContent>
+      </Sheet>
+
+      {/* Desktop Sidebar - Always visible, fixed position */}
+      <aside className="hidden md:block md:fixed md:inset-y-0 md:left-0 md:top-16 md:z-30 md:w-64 md:border-r md:bg-white">
+        <SidebarContent />
       </aside>
     </>
   );

@@ -1,13 +1,44 @@
 "use client";
 
 import { useState, useEffect, useMemo, useCallback } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import { ProtectedRoute } from "@/src/components/Layout/ProtectedRoute";
+import { MainLayout } from "@/src/components/Layout/MainLayout";
 import { OrderCard } from "@/src/components/Orders/OrderCard";
 import { OrderStatusBadge } from "@/src/components/Orders/OrderStatusBadge";
 import { LoadingSpinner } from "@/src/components/Common/LoadingSpinner";
-import SearchBar from "@/src/components/Common/SearchBar";
+import { ErrorMessage } from "@/src/components/Common/ErrorMessage";
+import { SearchBar } from "@/src/components/Common/SearchBar";
 import { ordersService } from "@/src/services/orders.api";
 import { Order, OrderStatus, OrdersQueryParams } from "@/src/types";
+import { Button } from "@/src/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/src/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/src/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/src/components/ui/select";
+import { Input } from "@/src/components/ui/input";
+import { Label } from "@/src/components/ui/label";
+import { Badge } from "@/src/components/ui/badge";
+import { Separator } from "@/src/components/ui/separator";
+import { Download, Filter, X } from "lucide-react";
+import { useToast } from "@/src/components/ui/use-toast";
 
 type StatusFilter = OrderStatus | "all";
 
@@ -20,12 +51,12 @@ interface FilterState {
 }
 
 const STATUS_OPTIONS: { value: StatusFilter; label: string }[] = [
-  { value: "all", label: "all statuses" },
-  { value: "pending", label: "pending" },
-  { value: "processing", label: "processing" },
-  { value: "shipped", label: "shipped" },
-  { value: "delivered", label: "delivered" },
-  { value: "cancelled", label: "cancelled" },
+  { value: "all", label: "All Statuses" },
+  { value: "pending", label: "Pending" },
+  { value: "processing", label: "Processing" },
+  { value: "shipped", label: "Shipped" },
+  { value: "delivered", label: "Delivered" },
+  { value: "cancelled", label: "Cancelled" },
 ];
 
 const NEXT_STATUS_MAP: Record<OrderStatus, OrderStatus | null> = {
@@ -34,6 +65,13 @@ const NEXT_STATUS_MAP: Record<OrderStatus, OrderStatus | null> = {
   shipped: "delivered",
   delivered: null,
   cancelled: null,
+};
+
+const formatCurrency = (amount: number): string => {
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+  }).format(amount);
 };
 
 export default function OrdersPage() {
@@ -61,45 +99,64 @@ export default function OrdersPage() {
   const [isStatusModalOpen, setIsStatusModalOpen] = useState(false);
   const [updateLoading, setUpdateLoading] = useState(false);
 
+  const { toast } = useToast();
+
   const fetchOrders = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
 
       const params: OrdersQueryParams = {
-        limit: 1000,
+        limit: 100,
       };
 
-      if (filters.status !== "all") {
+      if (filters.status && filters.status !== "all") {
         params.status = filters.status;
       }
 
-      if (filters.userId) {
-        params.user_id = filters.userId;
+      if (filters.userId && filters.userId.trim() !== "") {
+        const userId = filters.userId.trim();
+
+        const uuidRegex =
+          /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+        if (uuidRegex.test(userId)) {
+          params.user_id = userId;
+        }
       }
 
       const response = await ordersService.getOrders(params);
-      setOrders(response);
-      setTotalItems(response.length);
+      setOrders(Array.isArray(response) ? response : []);
+      setTotalItems(Array.isArray(response) ? response.length : 0);
     } catch (err: unknown) {
       const error = err as {
         response?: { data?: { detail?: string } };
         message?: string;
       };
-      console.error("failed to fetch orders:", err);
+      console.error("Failed to fetch orders:", err);
       setError(
-        error.response?.data?.detail || error.message || "failed to load orders"
+        error.response?.data?.detail || error.message || "Failed to load orders"
       );
+      toast({
+        title: "Error",
+        description:
+          error.response?.data?.detail ||
+          error.message ||
+          "Failed to load orders",
+        variant: "destructive",
+      });
     } finally {
       setLoading(false);
     }
-  }, [filters.status, filters.userId]);
+  }, [filters.status, filters.userId, toast]);
 
   useEffect(() => {
     fetchOrders();
   }, [fetchOrders]);
 
   const filteredOrders = useMemo(() => {
+    if (!Array.isArray(orders)) {
+      return [];
+    }
     let result = [...orders];
 
     if (filters.search) {
@@ -149,16 +206,6 @@ export default function OrdersPage() {
     setCurrentPage(1);
   };
 
-  const handleDateFilter = (type: "startDate" | "endDate", value: string) => {
-    setFilters((prev) => ({ ...prev, [type]: value }));
-    setCurrentPage(1);
-  };
-
-  const handleUserFilter = (userId: string) => {
-    setFilters((prev) => ({ ...prev, userId }));
-    setCurrentPage(1);
-  };
-
   const clearFilters = () => {
     setFilters({
       search: "",
@@ -192,6 +239,10 @@ export default function OrdersPage() {
       await ordersService.updateOrderStatus(selectedOrder.id, {
         status: newStatus,
       });
+      toast({
+        title: "Success",
+        description: "Order status updated successfully",
+      });
       setIsStatusModalOpen(false);
       setSelectedOrder(null);
       fetchOrders();
@@ -200,12 +251,15 @@ export default function OrdersPage() {
         response?: { data?: { detail?: string } };
         message?: string;
       };
-      console.error("failed to update order status:", err);
-      setError(
-        error.response?.data?.detail ||
+      console.error("Failed to update order status:", err);
+      toast({
+        title: "Error",
+        description:
+          error.response?.data?.detail ||
           error.message ||
-          "failed to update order status"
-      );
+          "Failed to update order status",
+        variant: "destructive",
+      });
     } finally {
       setUpdateLoading(false);
     }
@@ -225,18 +279,22 @@ export default function OrdersPage() {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    toast({
+      title: "Success",
+      description: "Orders exported successfully",
+    });
   };
 
   const generateCSV = (orders: Order[]): string => {
     const headers = [
-      "order number",
-      "date",
-      "status",
-      "total amount",
-      "payment method",
-      "payment status",
-      "shipping address",
-      "items",
+      "Order Number",
+      "Date",
+      "Status",
+      "Total Amount",
+      "Payment Method",
+      "Payment Status",
+      "Shipping Address",
+      "Items",
     ];
 
     const rows = orders.map((order) => [
@@ -271,333 +329,255 @@ export default function OrdersPage() {
 
   return (
     <ProtectedRoute>
-      <div className="min-h-screen bg-gray-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          {/* header */}
-          <div className="mb-8">
-            <div className="flex items-center justify-between">
-              <div>
-                <h1 className="text-3xl font-bold text-gray-900">orders</h1>
-                <p className="mt-1 text-sm text-gray-500">
-                  manage and track all customer orders
-                </p>
-              </div>
-              <button
-                onClick={handleExportOrders}
-                disabled={filteredOrders.length === 0}
-                className="inline-flex items-center px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                <svg
-                  className="w-4 h-4 mr-2"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
-                  />
-                </svg>
-                export orders
-              </button>
+      <MainLayout>
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.3 }}
+          className="space-y-6"
+        >
+          <div className="flex items-center justify-between">
+            <div>
+              <h1 className="text-3xl font-bold tracking-tight">Orders</h1>
+              <p className="text-muted-foreground mt-1">
+                Manage and track all customer orders
+              </p>
             </div>
+            <Button
+              onClick={handleExportOrders}
+              disabled={filteredOrders.length === 0}
+              variant="outline"
+            >
+              <Download className="mr-2 h-4 w-4" />
+              Export Orders
+            </Button>
           </div>
 
-          {/* search and filters */}
-          <div className="mb-6 space-y-4">
-            <div className="flex flex-col sm:flex-row gap-4">
-              <div className="flex-1">
-                <SearchBar
-                  onSearch={handleSearch}
-                  placeholder="search by order number..."
-                  defaultValue={filters.search}
-                />
-              </div>
-              <button
-                onClick={() => setShowFilters(!showFilters)}
-                className={`inline-flex items-center px-4 py-2 border rounded-md text-sm font-medium transition-colors ${
-                  showFilters || activeFiltersCount > 0
-                    ? "border-black bg-black text-white"
-                    : "border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
-                }`}
-              >
-                <svg
-                  className="w-4 h-4 mr-2"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"
-                  />
-                </svg>
-                filters
-                {activeFiltersCount > 0 && (
-                  <span className="ml-2 px-2 py-0.5 text-xs bg-white text-black rounded-full">
-                    {activeFiltersCount}
-                  </span>
-                )}
-              </button>
+          <div className="flex flex-col sm:flex-row gap-4">
+            <div className="flex-1">
+              <SearchBar
+                onSearch={handleSearch}
+                placeholder="Search by order number..."
+                defaultValue={filters.search}
+              />
             </div>
+            <Button
+              variant={
+                showFilters || activeFiltersCount > 0 ? "default" : "outline"
+              }
+              onClick={() => setShowFilters(!showFilters)}
+            >
+              <Filter className="mr-2 h-4 w-4" />
+              Filters
+              {activeFiltersCount > 0 && (
+                <Badge variant="secondary" className="ml-2">
+                  {activeFiltersCount}
+                </Badge>
+              )}
+            </Button>
+          </div>
 
-            {/* expanded filters */}
+          <AnimatePresence>
             {showFilters && (
-              <div className="p-4 bg-white border border-gray-200 rounded-lg">
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                  {/* status filter */}
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      status
-                    </label>
-                    <select
-                      value={filters.status}
-                      onChange={(e) =>
-                        handleStatusFilter(e.target.value as StatusFilter)
-                      }
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-1 focus:ring-black focus:border-black"
-                    >
-                      {STATUS_OPTIONS.map((option) => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+              <motion.div
+                initial={{ height: 0, opacity: 0 }}
+                animate={{ height: "auto", opacity: 1 }}
+                exit={{ height: 0, opacity: 0 }}
+                transition={{ duration: 0.2 }}
+                className="overflow-hidden"
+              >
+                <Card>
+                  <CardContent className="pt-6">
+                    <div className="flex items-center justify-between mb-4">
+                      <h3 className="font-semibold">Filters</h3>
+                      {activeFiltersCount > 0 && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={clearFilters}
+                        >
+                          <X className="mr-2 h-4 w-4" />
+                          Clear all
+                        </Button>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                      <div className="space-y-2">
+                        <Label>Status</Label>
+                        <Select
+                          value={filters.status}
+                          onValueChange={(value) =>
+                            handleStatusFilter(value as StatusFilter)
+                          }
+                        >
+                          <SelectTrigger>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {STATUS_OPTIONS.map((option) => (
+                              <SelectItem
+                                key={option.value}
+                                value={option.value}
+                              >
+                                {option.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
 
-                  {/* user id filter */}
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      user id
-                    </label>
-                    <input
-                      type="text"
-                      value={filters.userId}
-                      onChange={(e) => handleUserFilter(e.target.value)}
-                      placeholder="filter by user id"
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-1 focus:ring-black focus:border-black"
-                    />
-                  </div>
+                      <div className="space-y-2">
+                        <Label>User ID</Label>
+                        <Input
+                          type="text"
+                          value={filters.userId}
+                          onChange={(e) =>
+                            setFilters((prev) => ({
+                              ...prev,
+                              userId: e.target.value,
+                            }))
+                          }
+                          placeholder="Filter by user ID"
+                        />
+                      </div>
 
-                  {/* start date filter */}
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      start date
-                    </label>
-                    <input
-                      type="date"
-                      value={filters.startDate}
-                      onChange={(e) =>
-                        handleDateFilter("startDate", e.target.value)
-                      }
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-1 focus:ring-black focus:border-black"
-                    />
-                  </div>
+                      <div className="space-y-2">
+                        <Label>Start Date</Label>
+                        <Input
+                          type="date"
+                          value={filters.startDate}
+                          onChange={(e) =>
+                            setFilters((prev) => ({
+                              ...prev,
+                              startDate: e.target.value,
+                            }))
+                          }
+                        />
+                      </div>
 
-                  {/* end date filter */}
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      end date
-                    </label>
-                    <input
-                      type="date"
-                      value={filters.endDate}
-                      onChange={(e) =>
-                        handleDateFilter("endDate", e.target.value)
-                      }
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-1 focus:ring-black focus:border-black"
-                    />
-                  </div>
-                </div>
-
-                <div className="mt-4 flex justify-end">
-                  <button
-                    onClick={clearFilters}
-                    className="text-sm text-gray-600 hover:text-gray-900"
-                  >
-                    clear all filters
-                  </button>
-                </div>
-              </div>
+                      <div className="space-y-2">
+                        <Label>End Date</Label>
+                        <Input
+                          type="date"
+                          value={filters.endDate}
+                          onChange={(e) =>
+                            setFilters((prev) => ({
+                              ...prev,
+                              endDate: e.target.value,
+                            }))
+                          }
+                        />
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              </motion.div>
             )}
-          </div>
+          </AnimatePresence>
 
-          {/* status quick filters */}
-          <div className="mb-6 flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2">
             {STATUS_OPTIONS.map((option) => (
-              <button
+              <Button
                 key={option.value}
+                variant={
+                  filters.status === option.value ? "default" : "outline"
+                }
+                size="sm"
                 onClick={() => handleStatusFilter(option.value)}
-                className={`px-3 py-1.5 text-sm rounded-full border transition-colors ${
-                  filters.status === option.value
-                    ? "border-black bg-black text-white"
-                    : "border-gray-300 bg-white text-gray-700 hover:border-gray-400"
-                }`}
               >
                 {option.label}
-              </button>
+              </Button>
             ))}
           </div>
 
-          {/* orders summary */}
-          <div className="mb-6">
-            <p className="text-sm text-gray-600">
-              showing {filteredOrders.length} of {totalItems} orders
-            </p>
+          <div className="text-sm text-muted-foreground">
+            Showing {filteredOrders.length} of {totalItems} orders
           </div>
 
-          {/* error message */}
-          {error && (
-            <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg">
-              <p className="text-sm text-red-600">{error}</p>
-            </div>
-          )}
+          {error && <ErrorMessage message={error} onRetry={fetchOrders} />}
 
-          {/* loading state */}
           {loading ? (
             <div className="flex justify-center items-center py-16">
               <LoadingSpinner />
             </div>
           ) : filteredOrders.length === 0 ? (
-            /* empty state */
-            <div className="text-center py-16">
-              <svg
-                className="mx-auto h-12 w-12 text-gray-400"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={1}
-                  d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"
-                />
-              </svg>
-              <h3 className="mt-4 text-lg font-medium text-gray-900">
-                no orders found
-              </h3>
-              <p className="mt-2 text-sm text-gray-500">
-                {filters.search || filters.status !== "all"
-                  ? "try adjusting your search or filter criteria"
-                  : "orders will appear here once customers place them"}
-              </p>
-            </div>
+            <Card>
+              <CardContent className="pt-6">
+                <div className="text-center py-16">
+                  <p className="text-muted-foreground">
+                    {filters.search || filters.status !== "all"
+                      ? "Try adjusting your search or filter criteria"
+                      : "Orders will appear here once customers place them"}
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
           ) : (
-            /* orders grid */
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {paginatedOrders.map((order) => (
-                <OrderCard
-                  key={order.id}
-                  order={order}
-                  onUpdateStatus={handleUpdateStatus}
-                  onViewDetails={handleViewDetails}
-                  isUpdating={updateLoading && selectedOrder?.id === order.id}
-                />
-              ))}
-            </div>
-          )}
-
-          {/* pagination */}
-          {totalPages > 1 && (
-            <div className="mt-8 flex items-center justify-center gap-2">
-              <button
-                onClick={() => handlePageChange(currentPage - 1)}
-                disabled={currentPage === 1}
-                className="px-3 py-2 text-sm border border-gray-300 rounded-md disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50"
-              >
-                previous
-              </button>
-              <div className="flex items-center gap-1">
-                {Array.from({ length: totalPages }, (_, i) => i + 1)
-                  .filter((page) => {
-                    if (totalPages <= 7) return true;
-                    if (page === 1 || page === totalPages) return true;
-                    if (Math.abs(page - currentPage) <= 1) return true;
-                    return false;
-                  })
-                  .map((page, index, array) => {
-                    const showEllipsis =
-                      index > 0 && page - array[index - 1] > 1;
-                    return (
-                      <span key={page} className="flex items-center">
-                        {showEllipsis && (
-                          <span className="px-2 text-gray-400">...</span>
-                        )}
-                        <button
-                          onClick={() => handlePageChange(page)}
-                          className={`px-3 py-2 text-sm rounded-md ${
-                            currentPage === page
-                              ? "bg-black text-white"
-                              : "border border-gray-300 hover:bg-gray-50"
-                          }`}
-                        >
-                          {page}
-                        </button>
-                      </span>
-                    );
-                  })}
+            <>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {paginatedOrders.map((order, index) => (
+                  <motion.div
+                    key={order.id}
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: index * 0.05 }}
+                  >
+                    <OrderCard
+                      order={order}
+                      onUpdateStatus={handleUpdateStatus}
+                      onViewDetails={handleViewDetails}
+                      isUpdating={
+                        updateLoading && selectedOrder?.id === order.id
+                      }
+                    />
+                  </motion.div>
+                ))}
               </div>
-              <button
-                onClick={() => handlePageChange(currentPage + 1)}
-                disabled={currentPage === totalPages}
-                className="px-3 py-2 text-sm border border-gray-300 rounded-md disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50"
-              >
-                next
-              </button>
-            </div>
+
+              {totalPages > 1 && (
+                <div className="flex items-center justify-center gap-2">
+                  <Button
+                    variant="outline"
+                    onClick={() => handlePageChange(currentPage - 1)}
+                    disabled={currentPage === 1}
+                  >
+                    Previous
+                  </Button>
+                  <span className="px-4 py-2 text-sm text-muted-foreground">
+                    Page {currentPage} of {totalPages}
+                  </span>
+                  <Button
+                    variant="outline"
+                    onClick={() => handlePageChange(currentPage + 1)}
+                    disabled={currentPage === totalPages}
+                  >
+                    Next
+                  </Button>
+                </div>
+              )}
+            </>
           )}
-        </div>
 
-        {/* order details modal */}
-        {isDetailsModalOpen && selectedOrder && (
-          <div className="fixed inset-0 z-50 overflow-y-auto">
-            <div className="flex min-h-screen items-center justify-center p-4">
-              <div
-                className="fixed inset-0 bg-black bg-opacity-50 transition-opacity"
-                onClick={() => setIsDetailsModalOpen(false)}
-              />
-              <div className="relative bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-                <div className="p-6">
-                  <div className="flex items-center justify-between mb-6">
-                    <h2 className="text-xl font-bold text-gray-900">
-                      order details
-                    </h2>
-                    <button
-                      onClick={() => setIsDetailsModalOpen(false)}
-                      className="text-gray-400 hover:text-gray-600"
-                    >
-                      <svg
-                        className="w-6 h-6"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={2}
-                          d="M6 18L18 6M6 6l12 12"
-                        />
-                      </svg>
-                    </button>
-                  </div>
-
-                  <div className="space-y-6">
-                    {/* order info */}
-                    <div className="border-b pb-4">
-                      <div className="flex items-center justify-between mb-2">
-                        <h3 className="font-semibold">
-                          {selectedOrder.order_number}
-                        </h3>
-                        <OrderStatusBadge status={selectedOrder.status} />
-                      </div>
-                      <p className="text-sm text-gray-500">
-                        placed on{" "}
+          <Dialog
+            open={isDetailsModalOpen}
+            onOpenChange={setIsDetailsModalOpen}
+          >
+            <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+              <DialogHeader>
+                <DialogTitle>Order Details</DialogTitle>
+                <DialogDescription>
+                  Order #{selectedOrder?.order_number}
+                </DialogDescription>
+              </DialogHeader>
+              {selectedOrder && (
+                <div className="space-y-6">
+                  <div className="flex items-center justify-between pb-4 border-b">
+                    <div>
+                      <p className="font-semibold">
+                        {selectedOrder.order_number}
+                      </p>
+                      <p className="text-sm text-muted-foreground">
+                        Placed on{" "}
                         {new Date(selectedOrder.created_at).toLocaleDateString(
                           "en-US",
                           {
@@ -610,127 +590,105 @@ export default function OrdersPage() {
                         )}
                       </p>
                     </div>
+                    <OrderStatusBadge status={selectedOrder.status} />
+                  </div>
 
-                    {/* order items */}
-                    <div>
-                      <h4 className="font-medium mb-3">items</h4>
-                      <div className="space-y-3">
-                        {selectedOrder.items?.map((item, index) => (
-                          <div
-                            key={item.id || index}
-                            className="flex items-center justify-between py-2 border-b last:border-0"
-                          >
-                            <div>
-                              <p className="font-medium">{item.product_name}</p>
-                              <p className="text-sm text-gray-500">
-                                quantity: {item.quantity} × $
-                                {item.unit_price.toFixed(2)}
-                              </p>
-                            </div>
-                            <p className="font-medium">
-                              ${(item.quantity * item.unit_price).toFixed(2)}
+                  <div>
+                    <h4 className="font-medium mb-3">Items</h4>
+                    <div className="space-y-3">
+                      {selectedOrder.items?.map((item, index) => (
+                        <div
+                          key={item.id || index}
+                          className="flex items-center justify-between py-2 border-b last:border-0"
+                        >
+                          <div>
+                            <p className="font-medium">{item.product_name}</p>
+                            <p className="text-sm text-muted-foreground">
+                              Quantity: {item.quantity} ×{" "}
+                              {formatCurrency(item.unit_price)}
                             </p>
                           </div>
-                        ))}
+                          <p className="font-medium">
+                            {formatCurrency(item.quantity * item.unit_price)}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                    <Separator className="my-4" />
+                    <div className="flex justify-between font-bold">
+                      <span>Total</span>
+                      <span>{formatCurrency(selectedOrder.total_amount)}</span>
+                    </div>
+                  </div>
+
+                  <div>
+                    <h4 className="font-medium mb-2">Shipping Address</h4>
+                    {selectedOrder.shipping_address ? (
+                      <div className="text-sm text-muted-foreground">
+                        <p>{selectedOrder.shipping_address.street}</p>
+                        <p>
+                          {selectedOrder.shipping_address.city},{" "}
+                          {selectedOrder.shipping_address.state}{" "}
+                          {selectedOrder.shipping_address.postal_code}
+                        </p>
+                        <p>{selectedOrder.shipping_address.country}</p>
                       </div>
-                      <div className="flex justify-between mt-4 pt-4 border-t">
-                        <span className="font-bold">total</span>
-                        <span className="font-bold">
-                          ${selectedOrder.total_amount.toFixed(2)}
+                    ) : (
+                      <p className="text-sm text-muted-foreground">
+                        No address provided
+                      </p>
+                    )}
+                  </div>
+
+                  <div>
+                    <h4 className="font-medium mb-2">Payment</h4>
+                    <div className="text-sm space-y-1">
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Method:</span>
+                        <span className="capitalize">
+                          {selectedOrder.payment_method || "N/A"}
                         </span>
                       </div>
-                    </div>
-
-                    {/* shipping address */}
-                    <div>
-                      <h4 className="font-medium mb-2">shipping address</h4>
-                      {selectedOrder.shipping_address ? (
-                        <div className="text-sm text-gray-600">
-                          <p>{selectedOrder.shipping_address.street}</p>
-                          <p>
-                            {selectedOrder.shipping_address.city},{" "}
-                            {selectedOrder.shipping_address.state}{" "}
-                            {selectedOrder.shipping_address.postal_code}
-                          </p>
-                          <p>{selectedOrder.shipping_address.country}</p>
-                        </div>
-                      ) : (
-                        <p className="text-sm text-gray-400">
-                          no address provided
-                        </p>
-                      )}
-                    </div>
-
-                    {/* payment info */}
-                    <div>
-                      <h4 className="font-medium mb-2">payment</h4>
-                      <div className="text-sm text-gray-600 space-y-1">
-                        <p>
-                          method:{" "}
-                          <span className="capitalize">
-                            {selectedOrder.payment_method || "n/a"}
-                          </span>
-                        </p>
-                        <p>
-                          status:{" "}
-                          <span
-                            className={`capitalize font-medium ${
-                              selectedOrder.payment_status === "paid"
-                                ? "text-green-600"
-                                : selectedOrder.payment_status === "failed"
-                                ? "text-red-600"
-                                : "text-yellow-600"
-                            }`}
-                          >
-                            {selectedOrder.payment_status || "pending"}
-                          </span>
-                        </p>
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Status:</span>
+                        <Badge
+                          variant={
+                            selectedOrder.payment_status === "paid"
+                              ? "default"
+                              : selectedOrder.payment_status === "failed"
+                              ? "destructive"
+                              : "secondary"
+                          }
+                        >
+                          {selectedOrder.payment_status || "Pending"}
+                        </Badge>
                       </div>
                     </div>
                   </div>
-
-                  <div className="mt-6 flex justify-end">
-                    <button
-                      onClick={() => setIsDetailsModalOpen(false)}
-                      className="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-md"
-                    >
-                      close
-                    </button>
-                  </div>
                 </div>
-              </div>
-            </div>
-          </div>
-        )}
+              )}
+            </DialogContent>
+          </Dialog>
 
-        {/* update status modal */}
-        {isStatusModalOpen && selectedOrder && (
-          <div className="fixed inset-0 z-50 overflow-y-auto">
-            <div className="flex min-h-screen items-center justify-center p-4">
-              <div
-                className="fixed inset-0 bg-black bg-opacity-50 transition-opacity"
-                onClick={() => setIsStatusModalOpen(false)}
-              />
-              <div className="relative bg-white rounded-lg shadow-xl max-w-md w-full">
-                <div className="p-6">
-                  <h2 className="text-xl font-bold text-gray-900 mb-4">
-                    update order status
-                  </h2>
-                  <p className="text-sm text-gray-600 mb-4">
-                    order:{" "}
-                    <span className="font-medium">
-                      {selectedOrder.order_number}
-                    </span>
-                  </p>
-                  <p className="text-sm text-gray-600 mb-6">
-                    current status:{" "}
+          <Dialog open={isStatusModalOpen} onOpenChange={setIsStatusModalOpen}>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Update Order Status</DialogTitle>
+                <DialogDescription>
+                  Order: {selectedOrder?.order_number}
+                </DialogDescription>
+              </DialogHeader>
+              {selectedOrder && (
+                <div className="space-y-4">
+                  <div>
+                    <p className="text-sm text-muted-foreground mb-2">
+                      Current status:
+                    </p>
                     <OrderStatusBadge status={selectedOrder.status} size="sm" />
-                  </p>
+                  </div>
 
                   <div className="space-y-2">
-                    <p className="text-sm font-medium text-gray-700 mb-2">
-                      select new status:
-                    </p>
+                    <p className="text-sm font-medium">Select new status:</p>
                     {(
                       [
                         "pending",
@@ -740,42 +698,34 @@ export default function OrdersPage() {
                         "cancelled",
                       ] as OrderStatus[]
                     ).map((status) => (
-                      <button
+                      <Button
                         key={status}
+                        variant={
+                          status === selectedOrder.status
+                            ? "secondary"
+                            : "outline"
+                        }
+                        className="w-full justify-start"
                         onClick={() => confirmUpdateStatus(status)}
                         disabled={
                           updateLoading || status === selectedOrder.status
                         }
-                        className={`w-full px-4 py-3 text-left text-sm rounded-md border transition-colors ${
-                          status === selectedOrder.status
-                            ? "border-gray-200 bg-gray-50 text-gray-400 cursor-not-allowed"
-                            : "border-gray-200 hover:border-black hover:bg-gray-50"
-                        }`}
                       >
                         <OrderStatusBadge status={status} size="sm" />
                         {NEXT_STATUS_MAP[selectedOrder.status] === status && (
-                          <span className="ml-2 text-xs text-gray-500">
+                          <span className="ml-2 text-xs text-muted-foreground">
                             (recommended)
                           </span>
                         )}
-                      </button>
+                      </Button>
                     ))}
                   </div>
-
-                  <div className="mt-6 flex justify-end gap-3">
-                    <button
-                      onClick={() => setIsStatusModalOpen(false)}
-                      className="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-md"
-                    >
-                      cancel
-                    </button>
-                  </div>
                 </div>
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
+              )}
+            </DialogContent>
+          </Dialog>
+        </motion.div>
+      </MainLayout>
     </ProtectedRoute>
   );
 }

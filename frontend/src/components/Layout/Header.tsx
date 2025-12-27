@@ -3,7 +3,27 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
+import { motion } from "framer-motion";
 import { useAuth } from "@/src/hooks/useAuth";
+import { Button } from "@/src/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/src/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/src/components/ui/dropdown-menu";
+import { Badge } from "@/src/components/ui/badge";
+import { Menu, LogOut, User, ChevronRight } from "lucide-react";
 
 interface HeaderProps {
   onMenuToggle?: () => void;
@@ -31,96 +51,114 @@ export const Header = ({ onMenuToggle }: HeaderProps) => {
   const breadcrumbs = getBreadcrumbs();
 
   return (
-    <header className="bg-white border-b border-black">
-      <div className="flex items-center justify-between px-6 py-4">
-        <div className="flex items-center gap-4">
-          <button
-            onClick={onMenuToggle}
-            className="md:hidden p-2 hover:bg-gray-100"
-            aria-label="Toggle menu"
-          >
-            <svg
-              className="w-6 h-6"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
+    <>
+      <motion.header
+        initial={{ y: -20, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        transition={{ duration: 0.3 }}
+        className="sticky top-0 z-40 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60"
+      >
+        <div className="flex h-16 items-center justify-between px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center gap-4">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={onMenuToggle}
+              className="md:hidden"
+              aria-label="Toggle menu"
             >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M4 6h16M4 12h16M4 18h16"
-              />
-            </svg>
-          </button>
+              <Menu className="h-5 w-5" />
+            </Button>
 
-          <nav className="hidden md:flex items-center gap-2 text-sm">
-            <Link href="/" className="hover:underline">
-              Home
-            </Link>
-            {breadcrumbs.map((crumb, index) => (
-              <div key={crumb.path} className="flex items-center gap-2">
-                <span>/</span>
-                <Link
-                  href={crumb.path}
-                  className={`hover:underline ${
-                    index === breadcrumbs.length - 1 ? "font-semibold" : ""
-                  }`}
-                >
-                  {crumb.name}
-                </Link>
-              </div>
-            ))}
-          </nav>
-        </div>
-
-        <div className="flex items-center gap-4">
-          {user && (
-            <>
-              <div className="hidden sm:flex items-center gap-3">
-                <div className="text-right">
-                  <p className="text-sm font-medium">{user.email}</p>
-                  {user.is_admin && (
-                    <span className="inline-block px-2 py-1 text-xs bg-black text-white">
-                      Admin
-                    </span>
-                  )}
+            <nav className="hidden md:flex items-center gap-2 text-sm">
+              <Link
+                href="/"
+                className="text-muted-foreground hover:text-foreground transition-colors"
+              >
+                Home
+              </Link>
+              {breadcrumbs.map((crumb, index) => (
+                <div key={crumb.path} className="flex items-center gap-2">
+                  <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                  <Link
+                    href={crumb.path}
+                    className={`transition-colors ${
+                      index === breadcrumbs.length - 1
+                        ? "text-foreground font-medium"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    {crumb.name}
+                  </Link>
                 </div>
-              </div>
+              ))}
+            </nav>
+          </div>
 
-              <button
-                onClick={() => setShowLogoutConfirm(true)}
-                className="px-4 py-2 border border-black hover:bg-black hover:text-white transition-colors"
-              >
-                Logout
-              </button>
-            </>
-          )}
-        </div>
-      </div>
-
-      {showLogoutConfirm && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white p-6 max-w-sm w-full mx-4 border border-black">
-            <h3 className="text-lg font-semibold mb-4">Confirm Logout</h3>
-            <p className="mb-6">Are you sure you want to logout?</p>
-            <div className="flex gap-3 justify-end">
-              <button
-                onClick={() => setShowLogoutConfirm(false)}
-                className="px-4 py-2 border border-black hover:bg-gray-100"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleLogout}
-                className="px-4 py-2 bg-black text-white hover:bg-gray-800"
-              >
-                Logout
-              </button>
-            </div>
+          <div className="flex items-center gap-4">
+            {user && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" className="gap-2">
+                    <div className="hidden sm:flex flex-col items-end">
+                      <span className="text-sm font-medium">{user.email}</span>
+                      {user.is_admin && (
+                        <Badge variant="secondary" className="text-xs mt-0.5">
+                          Admin
+                        </Badge>
+                      )}
+                    </div>
+                    <User className="h-4 w-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-56">
+                  <DropdownMenuLabel>
+                    <div className="flex flex-col space-y-1">
+                      <p className="text-sm font-medium">{user.email}</p>
+                      {user.is_admin && (
+                        <Badge variant="secondary" className="w-fit text-xs">
+                          Admin
+                        </Badge>
+                      )}
+                    </div>
+                  </DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    onClick={() => setShowLogoutConfirm(true)}
+                    className="text-destructive focus:text-destructive cursor-pointer"
+                  >
+                    <LogOut className="mr-2 h-4 w-4 shrink-0" />
+                    <span>Logout</span>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
           </div>
         </div>
-      )}
-    </header>
+      </motion.header>
+
+      <Dialog open={showLogoutConfirm} onOpenChange={setShowLogoutConfirm}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Confirm Logout</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to logout? You'll need to sign in again to
+              access your account.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setShowLogoutConfirm(false)}
+            >
+              Cancel
+            </Button>
+            <Button variant="destructive" onClick={handleLogout}>
+              Logout
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 };

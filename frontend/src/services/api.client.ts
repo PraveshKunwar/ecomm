@@ -36,14 +36,31 @@ const attachTokenInterceptor = (config: InternalAxiosRequestConfig) => {
   return config;
 };
 
-const handleErrorInterceptor = (error: any) => {
-  if (error.response?.status === 401) {
+const handleErrorInterceptor = (error: unknown) => {
+  const axiosError = error as {
+    response?: {
+      status?: number;
+      data?: unknown;
+    };
+    config?: {
+      url?: string;
+      method?: string;
+      params?: unknown;
+    };
+  };
+
+  if (axiosError.response?.status === 401) {
     localStorage.removeItem(ACCESS_TOKEN);
     window.location.href = "/login";
   }
+  
   console.error(
-    `[API Error] ${error.response?.status} ${error.config?.url}`,
-    error.response?.data
+    `[API Error] ${axiosError.response?.status || "Unknown"} ${axiosError.config?.url || "Unknown URL"}`,
+    {
+      data: axiosError.response?.data,
+      params: axiosError.config?.params,
+      method: axiosError.config?.method,
+    }
   );
   return Promise.reject(error);
 };
