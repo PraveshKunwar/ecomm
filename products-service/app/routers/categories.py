@@ -20,7 +20,7 @@ def get_category_or_404(db: Session, category_id: uuid.UUID) -> models.Categorie
     return category
 
 @router.get("/", response_model=List[schemas.CategoryInDB])
-def list_categories(
+async def list_categories(
     db: Session = Depends(get_db),
     parent_id: Optional[uuid.UUID] = None
 ):
@@ -37,7 +37,7 @@ def list_categories(
     return categories
 
 @router.get("/{category_id}", response_model=schemas.CategoryInDB)
-def get_category(
+async def get_category(
     category_id: uuid.UUID,
     db: Session = Depends(get_db)
 ):
@@ -45,7 +45,7 @@ def get_category(
     return category
 
 @router.post("/", response_model=schemas.CategoryInDB, status_code=status.HTTP_201_CREATED)
-def create_category(
+async def create_category(
     category_data: schemas.CategoryCreate,
     db: Session = Depends(get_db),
     current_user: schemas.UserResponse = Depends(get_current_user)
@@ -78,7 +78,7 @@ def create_category(
     return db_category
 
 @router.get("/{category_id}/products", response_model=List[schemas.ProductResponse])
-def get_category_products(
+async def get_category_products(
     category_id: uuid.UUID,
     db: Session = Depends(get_db),
     skip: int = Query(0, ge=0),

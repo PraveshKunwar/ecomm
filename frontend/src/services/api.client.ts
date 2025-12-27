@@ -32,6 +32,9 @@ const attachTokenInterceptor = (config: InternalAxiosRequestConfig) => {
   if (token && config.headers) {
     config.headers.Authorization = `Bearer ${token}`;
   }
+  if (config.data instanceof FormData && config.headers) {
+    delete config.headers["Content-Type"];
+  }
   console.log(`[API Request] ${config.method?.toUpperCase()}`);
   return config;
 };

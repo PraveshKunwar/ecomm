@@ -1,5 +1,6 @@
 from sqlalchemy import Column, String, Text, Numeric, Integer, Boolean, DateTime, ForeignKey
 from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 import uuid
 
@@ -18,6 +19,9 @@ class Products(Base):
     is_active = Column(Boolean, default=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+    
+    category = relationship("Categories", backref="products")
+    images = relationship("ProductImages", backref="product", cascade="all, delete-orphan")
 
 class Categories(Base):
     __tablename__ = "categories"

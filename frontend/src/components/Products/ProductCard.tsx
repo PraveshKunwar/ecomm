@@ -7,6 +7,7 @@ import { Badge } from "@/src/components/ui/badge";
 import { Button } from "@/src/components/ui/button";
 import { Edit, Trash2, Image as ImageIcon } from "lucide-react";
 import { cn } from "@/src/lib/utils";
+import { PRODUCTS_SERVICE_URL } from "@/src/utils/constants";
 
 type StockStatus = "in-stock" | "low-stock" | "out-of-stock";
 
@@ -65,6 +66,11 @@ export const ProductCard = ({
     onDelete(product);
   };
 
+  const primaryImage = product.images?.find(img => img.is_primary) || product.images?.[0];
+  const imageUrl = primaryImage 
+    ? `${PRODUCTS_SERVICE_URL.replace(/\/$/, '')}${primaryImage.url}`
+    : null;
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
@@ -76,10 +82,18 @@ export const ProductCard = ({
         className="group cursor-pointer overflow-hidden transition-all hover:shadow-lg"
         onClick={() => onClick(product)}
       >
-        <div className="relative aspect-square bg-muted">
-          <div className="absolute inset-0 flex items-center justify-center">
-            <ImageIcon className="h-16 w-16 text-muted-foreground/50" />
-          </div>
+        <div className="relative aspect-square bg-muted overflow-hidden">
+          {imageUrl ? (
+            <img
+              src={imageUrl}
+              alt={primaryImage?.alt_text || product.name}
+              className="w-full h-full object-cover"
+            />
+          ) : (
+            <div className="absolute inset-0 flex items-center justify-center">
+              <ImageIcon className="h-16 w-16 text-muted-foreground/50" />
+            </div>
+          )}
           <div className="absolute top-2 right-2">
             <Badge variant={badgeVariant} className="text-xs">
               {stockLabel}
@@ -119,7 +133,7 @@ export const ProductCard = ({
           </div>
           {product.category && (
             <Badge variant="outline" className="text-xs">
-              {product.category}
+              {typeof product.category === 'string' ? product.category : product.category.name}
             </Badge>
           )}
         </CardContent>

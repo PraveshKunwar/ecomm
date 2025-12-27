@@ -13,7 +13,7 @@ router = APIRouter(prefix="/carts", tags=["carts"])
 
 
 @router.get("/{cart_id}", response_model=schemas.CartResponse)
-def get_cart(
+async def get_cart(
     cart_id: uuid.UUID,
     db: Session = Depends(get_db)
 ):
@@ -42,7 +42,7 @@ def get_cart(
 
 
 @router.post("/{cart_id}/items", response_model=schemas.CartResponse, status_code=status.HTTP_201_CREATED)
-def add_to_cart(
+async def add_to_cart(
     cart_id: uuid.UUID,
     item_data: schemas.AddToCartRequest,
     db: Session = Depends(get_db),
@@ -95,7 +95,7 @@ def add_to_cart(
 
 
 @router.delete("/{cart_id}/items/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
-def remove_from_cart(
+async def remove_from_cart(
     cart_id: uuid.UUID,
     item_id: str,
     db: Session = Depends(get_db),
@@ -117,7 +117,7 @@ def remove_from_cart(
 
 
 @router.delete("/{cart_id}", status_code=status.HTTP_204_NO_CONTENT)
-def clear_cart(
+async def clear_cart(
     cart_id: uuid.UUID,
     db: Session = Depends(get_db),
     current_user: schemas.UserResponse = Depends(get_current_user)

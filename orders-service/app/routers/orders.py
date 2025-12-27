@@ -20,7 +20,7 @@ def generate_order_number() -> str:
 
 
 @router.get("/", response_model=List[schemas.OrderResponse])
-def list_orders(
+async def list_orders(
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=100),
     status: Optional[str] = None,
@@ -183,7 +183,7 @@ async def create_order(
 
 
 @router.get("/{order_id}", response_model=schemas.OrderResponse)
-def get_order(
+async def get_order(
     order_id: uuid.UUID,
     db: Session = Depends(get_db),
     current_user: schemas.UserResponse = Depends(get_current_user)
@@ -229,7 +229,7 @@ def get_order(
 
 
 @router.get("/users/{user_id}/orders", response_model=List[schemas.OrderResponse])
-def list_user_orders(
+async def list_user_orders(
     user_id: uuid.UUID,
     db: Session = Depends(get_db),
     current_user: schemas.UserResponse = Depends(get_current_user)
@@ -278,7 +278,7 @@ def list_user_orders(
 
 
 @router.patch("/{order_id}", response_model=schemas.OrderResponse)
-def update_order_status(
+async def update_order_status(
     order_id: uuid.UUID,
     order_update: schemas.OrderUpdate,
     db: Session = Depends(get_db),

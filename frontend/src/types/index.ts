@@ -15,6 +15,15 @@ export interface User {
   is_active: boolean;
 }
 
+export interface ProductImage {
+  id: string;
+  product_id: string;
+  url: string;
+  alt_text?: string;
+  is_primary: boolean;
+  display_order: number;
+}
+
 export interface Product {
   id: string;
   name: string;
@@ -22,7 +31,8 @@ export interface Product {
   price: number;
   sku: string;
   stock_quantity: number;
-  category: string;
+  category: string | { id: string; name: string };
+  images?: ProductImage[];
 }
 
 export interface ShippingAddress {

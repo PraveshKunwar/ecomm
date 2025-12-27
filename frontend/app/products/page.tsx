@@ -257,18 +257,21 @@ export default function ProductsPage() {
     setEditingProduct(null);
   };
 
-  const handleFormSubmit = async (data: ProductCreate | ProductUpdate) => {
+  const handleFormSubmit = async (
+    data: ProductCreate | ProductUpdate,
+    imageFile?: File
+  ) => {
     try {
       setFormLoading(true);
 
       if (editingProduct) {
-        await productsService.updateProduct(editingProduct.id, data);
+        await productsService.updateProduct(editingProduct.id, data, imageFile);
         toast({
           title: "Success",
           description: "Product updated successfully",
         });
       } else {
-        await productsService.createProduct(data as ProductCreate);
+        await productsService.createProduct(data as ProductCreate, imageFile);
         toast({
           title: "Success",
           description: "Product created successfully",

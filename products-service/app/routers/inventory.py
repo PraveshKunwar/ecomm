@@ -10,7 +10,7 @@ from core.database import get_db
 router = APIRouter(prefix="/inventory", tags=["inventory"])
 
 @router.post("/{product_id}/reserve", response_model=schemas.InventoryUpdateResponse)
-def reserve_stock(
+async def reserve_stock(
     product_id: uuid.UUID,
     reserve_data: schemas.InventoryReserveRequest,
     db: Session = Depends(get_db)
@@ -52,7 +52,7 @@ def reserve_stock(
 
 
 @router.post("/{product_id}/release", response_model=schemas.InventoryUpdateResponse)
-def release_stock(
+async def release_stock(
     product_id: uuid.UUID,
     release_data: schemas.InventoryReleaseRequest,
     db: Session = Depends(get_db)
@@ -90,7 +90,7 @@ def release_stock(
 
 
 @router.get("/low-stock", response_model=List[schemas.InventoryAlert])
-def get_low_stock(
+async def get_low_stock(
     db: Session = Depends(get_db),
     threshold: int = 10
 ):

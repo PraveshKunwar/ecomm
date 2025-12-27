@@ -1,7 +1,12 @@
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status, UploadFile, File, Form
+from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
+from sqlalchemy.orm import joinedload
 import uuid
 from typing import Optional, List
+import os
+import shutil
+from pathlib import Path
 
 import schemas
 import models
@@ -9,6 +14,12 @@ from core.database import get_db
 from dependencies import get_current_user
 
 router = APIRouter(prefix="/products", tags=["products"])
+
+UPLOAD_DIR = Path("uploads")
+UPLOAD_DIR.mkdir(exist_ok=True)
+
+ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".gif", ".webp"}
+MAX_FILE_SIZE = 5 * 1024 * 1024  # 5MB
 
 def get_product_or_404(db: Session, product_id: uuid.UUID) -> models.Products:
     product = db.query(models.Products).filter(models.Products.id == product_id).first()
@@ -20,7 +31,7 @@ def get_product_or_404(db: Session, product_id: uuid.UUID) -> models.Products:
     return product
 
 @router.get("/", response_model=List[schemas.ProductResponse])
-def list_products(
+async def list_products(
     db: Session = Depends(get_db),
     skip: int = Query(0, ge=0, description="number of records to skip"),
     limit: int = Query(100, ge=1, le=100, description="number of records to return"),
@@ -30,7 +41,10 @@ def list_products(
     max_price: Optional[float] = Query(None, ge=0),
     search: Optional[str] = None
 ):
-    query = db.query(models.Products).filter(models.Products.is_active == True)
+    query = db.query(models.Products).options(
+        joinedload(models.Products.category),
+        joinedload(models.Products.images)
+    ).filter(models.Products.is_active == True)
     if category_id:
         query = query.filter(models.Products.category_id == category_id)
     if in_stock is not None:
@@ -52,21 +66,36 @@ def list_products(
     return products
 
 @router.get("/{product_id}", response_model=schemas.ProductResponse)
-def get_product(
+async def get_product(
     product_id: uuid.UUID,
     db: Session = Depends(get_db)
 ):
-    product = get_product_or_404(db, product_id)
+    product = db.query(models.Products).options(
+        joinedload(models.Products.category),
+        joinedload(models.Products.images)
+    ).filter(models.Products.id == product_id).first()
+    if not product:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Product not found"
+        )
     return product
 
 @router.post("/", response_model=schemas.ProductResponse, status_code=status.HTTP_201_CREATED)
-def create_product(
-    product_data: schemas.ProductCreate,
+async def create_product(
+    name: str = Form(...),
+    description: Optional[str] = Form(None),
+    price: float = Form(..., gt=0),
+    sku: str = Form(...),
+    stock_quantity: int = Form(0, ge=0),
+    category_id: Optional[str] = Form(None),
+    is_active: bool = Form(True),
+    image: Optional[UploadFile] = File(None),
     db: Session = Depends(get_db),
     current_user: schemas.UserResponse = Depends(get_current_user)
 ):
     existing_product = db.query(models.Products).filter(
-        models.Products.sku == product_data.sku
+        models.Products.sku == sku
     ).first()
     
     if existing_product:
@@ -75,25 +104,84 @@ def create_product(
             detail="product with this sku already exists"
         )
     
-    db_product = models.Products(**product_data.model_dump())
+    product_data = {
+        "name": name,
+        "description": description,
+        "price": round(price, 2),
+        "sku": sku,
+        "stock_quantity": stock_quantity,
+        "is_active": is_active,
+    }
+    
+    if category_id:
+        try:
+            product_data["category_id"] = uuid.UUID(category_id)
+        except ValueError:
+            pass
+    
+    db_product = models.Products(**product_data)
     db.add(db_product)
     db.commit()
     db.refresh(db_product)
     
-    return db_product
+    if image and image.filename:
+        file_ext = Path(image.filename).suffix.lower()
+        if file_ext not in ALLOWED_EXTENSIONS:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Invalid file type. Allowed: {', '.join(ALLOWED_EXTENSIONS)}"
+            )
+        
+        contents = await image.read()
+        if len(contents) > MAX_FILE_SIZE:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="File size exceeds 5MB limit"
+            )
+        
+        file_name = f"{db_product.id}_{uuid.uuid4()}{file_ext}"
+        file_path = UPLOAD_DIR / file_name
+        
+        with open(file_path, "wb") as buffer:
+            buffer.write(contents)
+        
+        image_url = f"/uploads/{file_name}"
+        db_image = models.ProductImages(
+            product_id=db_product.id,
+            url=image_url,
+            is_primary=True,
+            display_order=0
+        )
+        db.add(db_image)
+        db.commit()
+    
+    db.refresh(db_product)
+    product = db.query(models.Products).options(
+        joinedload(models.Products.category),
+        joinedload(models.Products.images)
+    ).filter(models.Products.id == db_product.id).first()
+    
+    return product
 
 @router.put("/{product_id}", response_model=schemas.ProductResponse)
-def update_product(
+async def update_product(
     product_id: uuid.UUID,
-    product_data: schemas.ProductUpdate,
+    name: Optional[str] = Form(None),
+    description: Optional[str] = Form(None),
+    price: Optional[float] = Form(None, gt=0),
+    sku: Optional[str] = Form(None),
+    stock_quantity: Optional[int] = Form(None, ge=0),
+    category_id: Optional[str] = Form(None),
+    is_active: Optional[bool] = Form(None),
+    image: Optional[UploadFile] = File(None),
     db: Session = Depends(get_db),
     current_user: schemas.UserResponse = Depends(get_current_user)
 ):
     product = get_product_or_404(db, product_id)
     
-    if product_data.sku and product_data.sku != product.sku:
+    if sku and sku != product.sku:
         existing = db.query(models.Products).filter(
-            models.Products.sku == product_data.sku
+            models.Products.sku == sku
         ).first()
         if existing:
             raise HTTPException(
@@ -101,17 +189,79 @@ def update_product(
                 detail="product with this sku already exists"
             )
     
-    update_data = product_data.model_dump(exclude_unset=True)
-    for field, value in update_data.items():
-        setattr(product, field, value)
+    if name is not None:
+        product.name = name
+    if description is not None:
+        product.description = description
+    if price is not None:
+        product.price = round(price, 2)
+    if sku is not None:
+        product.sku = sku
+    if stock_quantity is not None:
+        product.stock_quantity = stock_quantity
+    if category_id is not None:
+        try:
+            product.category_id = uuid.UUID(category_id) if category_id else None
+        except ValueError:
+            pass
+    if is_active is not None:
+        product.is_active = is_active
     
     db.commit()
-    db.refresh(product)
     
-    return product
+    if image and image.filename:
+        old_image = db.query(models.ProductImages).filter(
+            models.ProductImages.product_id == product_id,
+            models.ProductImages.is_primary == True
+        ).first()
+        
+        if old_image:
+            # Delete file
+            old_file_path = UPLOAD_DIR / old_image.url.split("/")[-1]
+            if old_file_path.exists():
+                old_file_path.unlink()
+            db.delete(old_image)
+        
+        file_ext = Path(image.filename).suffix.lower()
+        if file_ext not in ALLOWED_EXTENSIONS:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Invalid file type. Allowed: {', '.join(ALLOWED_EXTENSIONS)}"
+            )
+        
+        contents = await image.read()
+        if len(contents) > MAX_FILE_SIZE:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="File size exceeds 5MB limit"
+            )
+        
+        file_name = f"{product_id}_{uuid.uuid4()}{file_ext}"
+        file_path = UPLOAD_DIR / file_name
+        
+        with open(file_path, "wb") as buffer:
+            buffer.write(contents)
+        
+        image_url = f"/uploads/{file_name}"
+        db_image = models.ProductImages(
+            product_id=product_id,
+            url=image_url,
+            is_primary=True,
+            display_order=0
+        )
+        db.add(db_image)
+        db.commit()
+    
+    db.refresh(product)
+    updated_product = db.query(models.Products).options(
+        joinedload(models.Products.category),
+        joinedload(models.Products.images)
+    ).filter(models.Products.id == product_id).first()
+    
+    return updated_product
 
 @router.delete("/{product_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_product(
+async def delete_product(
     product_id: uuid.UUID,
     db: Session = Depends(get_db),
     current_user: schemas.UserResponse = Depends(get_current_user)
@@ -123,7 +273,7 @@ def delete_product(
     return None
     
 @router.post("/{product_id}/stock", response_model=schemas.ProductResponse)
-def update_stock(
+async def update_stock(
     product_id: uuid.UUID,
     stock_update: schemas.InventoryUpdateBase,
     db: Session = Depends(get_db),
@@ -144,5 +294,13 @@ def update_stock(
     db.refresh(product)
     
     return product
-    
-    return product
+
+@router.get("/uploads/{filename}")
+async def get_uploaded_image(filename: str):
+    file_path = UPLOAD_DIR / filename
+    if not file_path.exists():
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Image not found"
+        )
+    return FileResponse(file_path)

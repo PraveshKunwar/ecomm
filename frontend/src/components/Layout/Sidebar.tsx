@@ -9,6 +9,10 @@ import {
   Package,
   ShoppingCart,
   Warehouse,
+  Store,
+  ShoppingBag,
+  Receipt,
+  CreditCard,
 } from "lucide-react";
 import { Sheet, SheetContent } from "@/src/components/ui/sheet";
 
@@ -24,9 +28,19 @@ const menuItems = [
     icon: LayoutDashboard,
   },
   {
+    name: "Store",
+    path: "/store",
+    icon: Store,
+  },
+  {
     name: "Products",
     path: "/products",
     icon: Package,
+  },
+  {
+    name: "Cart",
+    path: "/cart",
+    icon: ShoppingBag,
   },
   {
     name: "Orders",
@@ -34,9 +48,19 @@ const menuItems = [
     icon: ShoppingCart,
   },
   {
+    name: "My Orders",
+    path: "/my-orders",
+    icon: Receipt,
+  },
+  {
     name: "Inventory",
     path: "/inventory",
     icon: Warehouse,
+  },
+  {
+    name: "Checkout",
+    path: "/checkout",
+    icon: CreditCard,
   },
 ];
 

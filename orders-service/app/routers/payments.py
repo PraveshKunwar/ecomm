@@ -18,7 +18,7 @@ def generate_transaction_id() -> str:
 
 
 @router.post("/{order_id}/process", response_model=schemas.PaymentResponse)
-def process_payment(
+async def process_payment(
     order_id: uuid.UUID,
     payment_data: schemas.PaymentRequest,
     db: Session = Depends(get_db),
@@ -65,7 +65,7 @@ def process_payment(
 
 
 @router.get("/{order_id}/status", response_model=schemas.PaymentResponse)
-def get_payment_status(
+async def get_payment_status(
     order_id: uuid.UUID,
     db: Session = Depends(get_db),
     current_user: schemas.UserResponse = Depends(get_current_user)

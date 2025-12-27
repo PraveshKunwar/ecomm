@@ -8,15 +8,16 @@ import { LoadingSpinner } from "@/src/components/Common/LoadingSpinner";
 import { ErrorMessage } from "@/src/components/Common/ErrorMessage";
 import { productsService } from "@/src/services/products.api";
 import { Product, Category } from "@/src/types";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/src/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/src/components/ui/card";
 import { Button } from "@/src/components/ui/button";
 import { Badge } from "@/src/components/ui/badge";
 import { Input } from "@/src/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/src/components/ui/select";
 import { Skeleton } from "@/src/components/ui/skeleton";
-import { ShoppingCart, Search, Package, Plus, Minus } from "lucide-react";
+import { ShoppingCart, Search, Package, Plus, Minus, Image as ImageIcon } from "lucide-react";
 import { useCart } from "@/src/hooks/useCart";
 import { useToast } from "@/src/components/ui/use-toast";
+import { PRODUCTS_SERVICE_URL } from "@/src/utils/constants";
 import Link from "next/link";
 
 const formatCurrency = (amount: number): string => {
@@ -209,33 +210,50 @@ export default function StorePage() {
                 >
                   <Card className="h-full flex flex-col hover:shadow-lg transition-shadow">
                     <CardHeader className="pb-3">
-                      <div className="aspect-square w-full bg-muted rounded-lg mb-4 flex items-center justify-center overflow-hidden">
-                        {product.description ? (
-                          <div className="p-4 text-center text-sm text-muted-foreground">
-                            {product.description.substring(0, 100)}
-                            {product.description.length > 100 ? "..." : ""}
-                          </div>
-                        ) : (
-                          <Package className="h-16 w-16 text-muted-foreground" />
-                        )}
+                      <div className="aspect-square w-full bg-muted rounded-lg mb-4 overflow-hidden relative">
+                        {(() => {
+                          const primaryImage = product.images?.find(img => img.is_primary) || product.images?.[0];
+                          const imageUrl = primaryImage 
+                            ? `${PRODUCTS_SERVICE_URL.replace(/\/$/, '')}${primaryImage.url}`
+                            : null;
+                          
+                          return imageUrl ? (
+                            <img
+                              src={imageUrl}
+                              alt={primaryImage?.alt_text || product.name}
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <div className="absolute inset-0 flex items-center justify-center">
+                              {product.description ? (
+                                <div className="p-4 text-center text-sm text-muted-foreground">
+                                  {product.description.substring(0, 100)}
+                                  {product.description.length > 100 ? "..." : ""}
+                                </div>
+                              ) : (
+                                <Package className="h-16 w-16 text-muted-foreground" />
+                              )}
+                            </div>
+                          );
+                        })()}
                       </div>
                       <CardTitle className="text-lg line-clamp-2">
                         {product.name}
                       </CardTitle>
-                      <CardDescription className="flex items-center gap-2 mt-2">
+                      <div className="flex items-center gap-2 mt-2">
                         <Badge variant={product.stock_quantity > 0 ? "default" : "destructive"}>
                           {product.stock_quantity > 0
                             ? `${product.stock_quantity} in stock`
                             : "Out of stock"}
                         </Badge>
-                      </CardDescription>
+                      </div>
                     </CardHeader>
                     <CardContent className="flex-1 flex flex-col justify-between pt-0">
                       <div className="mb-4">
                         <p className="text-2xl font-bold">{formatCurrency(product.price)}</p>
                         {product.category && (
                           <p className="text-sm text-muted-foreground mt-1">
-                            {product.category}
+                            {typeof product.category === 'string' ? product.category : product.category.name}
                           </p>
                         )}
                       </div>

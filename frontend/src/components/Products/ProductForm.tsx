@@ -21,7 +21,7 @@ import { cn } from "@/src/lib/utils";
 interface ProductFormProps {
   initialData?: ProductCreate | null;
   categories: Category[];
-  onSubmit: (data: ProductCreate | ProductUpdate) => void;
+  onSubmit: (data: ProductCreate | ProductUpdate, imageFile?: File) => void;
   onCancel: () => void;
   isLoading?: boolean;
   isEditMode?: boolean;
@@ -33,6 +33,7 @@ interface FormErrors {
   stock_quantity?: string;
   sku?: string;
   category_id?: string;
+  image?: string;
 }
 
 export const ProductForm = ({
@@ -55,6 +56,7 @@ export const ProductForm = ({
 
   const [errors, setErrors] = useState<FormErrors>({});
   const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [imageFile, setImageFile] = useState<File | null>(null);
 
   useEffect(() => {
     if (initialData) {
@@ -100,7 +102,7 @@ export const ProductForm = ({
       return;
     }
 
-    onSubmit(formData);
+    onSubmit(formData, imageFile || undefined);
   };
 
   const handleChange = (
@@ -134,23 +136,47 @@ export const ProductForm = ({
   const handleCategoryChange = (value: string) => {
     setFormData((prev) => ({
       ...prev,
-      category_id: value && value !== "none" ? parseInt(value, 10) : undefined,
+      category_id: value && value !== "none" ? value : undefined,
     }));
   };
 
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
+      if (file.size > 5 * 1024 * 1024) {
+        setErrors((prev) => ({
+          ...prev,
+          image: "File size must be less than 5MB",
+        }));
+        return;
+      }
+      
+      const validTypes = ["image/jpeg", "image/jpg", "image/png", "image/gif", "image/webp"];
+      if (!validTypes.includes(file.type)) {
+        setErrors((prev) => ({
+          ...prev,
+          image: "Invalid file type. Please upload JPG, PNG, GIF, or WEBP",
+        }));
+        return;
+      }
+      
+      setImageFile(file);
       const reader = new FileReader();
       reader.onloadend = () => {
         setImagePreview(reader.result as string);
       };
       reader.readAsDataURL(file);
+      
+      setErrors((prev) => ({
+        ...prev,
+        image: undefined,
+      }));
     }
   };
 
   const removeImage = () => {
     setImagePreview(null);
+    setImageFile(null);
   };
 
   return (
@@ -307,8 +333,11 @@ export const ProductForm = ({
               </label>
             )}
             <div className="text-sm text-muted-foreground">
-              <p>Accepted formats: JPG, PNG, GIF</p>
+              <p>Accepted formats: JPG, PNG, GIF, WEBP</p>
               <p>Max size: 5MB</p>
+              {errors.image && (
+                <p className="text-destructive mt-1">{errors.image}</p>
+              )}
             </div>
           </div>
         </div>
