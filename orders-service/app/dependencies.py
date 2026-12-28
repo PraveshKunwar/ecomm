@@ -24,7 +24,8 @@ def get_current_user(
         payload = jwt.decode(token, config.JWT_SECRET, algorithms=[config.JWT_ALGORITHM])
         user_id = payload.get("sub")
         
-        if user_id is None:
+        # Refresh tokens must not work as access tokens
+        if user_id is None or payload.get("type") != "access":
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Invalid authentication credentials",
@@ -32,11 +33,11 @@ def get_current_user(
             )
         
         return schemas.UserResponse(
-            id=uuid.UUID(user_id) if user_id else uuid.uuid4(),
-            email="admin@example.com",
-            full_name="Admin User",
+            id=uuid.UUID(user_id),
+            email="",
+            full_name=None,
             is_active=True,
-            is_admin=True,
+            is_admin=payload.get("is_admin") is True,
             created_at=datetime.now()
         )
         

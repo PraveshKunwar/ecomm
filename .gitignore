@@ -9,3 +9,6 @@ __pycache__/
 instance/
 *.db
 *.sqlite3
+products-service/uploads/
+ARCHITECTURE.md
+INTERVIEW_PREP.md

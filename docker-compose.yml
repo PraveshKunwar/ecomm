@@ -92,12 +92,13 @@ services:
     ports:
       - "8001:8001"
     environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres-orders:5432/${POSTGRES_ORDERS_DB}
+      DATABASE_URL: ${ORDERS_DATABASE_CONNECTION}
       REDIS_URL: redis://redis:6379
-      PRODUCTS_SERVICE_URL: http://localhost:8002/
-      AUTH_SERVICE_URL: http://localhost:8000/
+      PRODUCTS_SERVICE_URL: http://products-service:8002
+      AUTH_SERVICE_URL: http://auth-service:8000
       JWT_SECRET: ${JWT_SECRET}
       DEBUG: ${DEBUG}
+      ENABLE_HTTP_RETRY: ${ENABLE_HTTP_RETRY:-true}
     depends_on:
       postgres-orders:
         condition: service_healthy
@@ -123,8 +124,22 @@ services:
       JWT_SECRET: ${JWT_SECRET}
       DEBUG: ${DEBUG}
       REDIS_URL: redis://redis:6379
+      ATOMIC_INVENTORY: ${ATOMIC_INVENTORY:-true}
+      FAILURE_INJECTION_RATE: ${FAILURE_INJECTION_RATE:-0}
+      WEB_CONCURRENCY: ${WEB_CONCURRENCY:-1}
+    command:
+      - uvicorn
+      - main:app
+      - --host
+      - "0.0.0.0"
+      - --port
+      - "8002"
+      - --workers
+      - "${WEB_CONCURRENCY:-1}"
+    volumes:
+      - ./products-service/uploads:/app/uploads
     depends_on:
-      postgres-auth:
+      postgres-products:
         condition: service_healthy
       redis:
         condition: service_started

@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
+from sqlalchemy.orm.attributes import flag_modified
 import uuid
 from typing import Optional
 
@@ -48,7 +49,7 @@ async def add_to_cart(
     db: Session = Depends(get_db),
     current_user: schemas.UserResponse = Depends(get_current_user)
 ):
-    cart = db.query(models.Carts).filter(models.Carts.id == cart_id).first()
+    cart = db.query(models.Carts).filter(models.Carts.id == cart_id).with_for_update().first()
     
     if not cart:
         cart = models.Carts(
@@ -58,23 +59,29 @@ async def add_to_cart(
         )
         db.add(cart)
     
-    items = cart.items or []
-    
+    # Copy into a new list so SQLAlchemy detects JSON mutation
+    items = list(cart.items or [])
+
     existing_item = None
     for item in items:
         if item.get("product_id") == str(item_data.product_id):
             existing_item = item
             break
-    
+
     if existing_item:
-        existing_item["quantity"] += item_data.quantity
+        existing_item = {**existing_item, "quantity": existing_item["quantity"] + item_data.quantity}
+        items = [
+            existing_item if i.get("product_id") == str(item_data.product_id) else i
+            for i in items
+        ]
     else:
         items.append({
             "product_id": str(item_data.product_id),
             "quantity": item_data.quantity
         })
-    
+
     cart.items = items
+    flag_modified(cart, "items")
     db.commit()
     db.refresh(cart)
     
@@ -101,7 +108,7 @@ async def remove_from_cart(
     db: Session = Depends(get_db),
     current_user: schemas.UserResponse = Depends(get_current_user)
 ):
-    cart = db.query(models.Carts).filter(models.Carts.id == cart_id).first()
+    cart = db.query(models.Carts).filter(models.Carts.id == cart_id).with_for_update().first()
     
     if not cart:
         raise HTTPException(
@@ -109,9 +116,9 @@ async def remove_from_cart(
             detail="Carts not found"
         )
     
-    items = cart.items or []
+    items = list(cart.items or [])
     cart.items = [item for item in items if item.get("product_id") != item_id]
-    
+    flag_modified(cart, "items")
     db.commit()
     return None
 
@@ -122,7 +129,7 @@ async def clear_cart(
     db: Session = Depends(get_db),
     current_user: schemas.UserResponse = Depends(get_current_user)
 ):
-    cart = db.query(models.Carts).filter(models.Carts.id == cart_id).first()
+    cart = db.query(models.Carts).filter(models.Carts.id == cart_id).with_for_update().first()
     
     if not cart:
         raise HTTPException(
@@ -131,5 +138,6 @@ async def clear_cart(
         )
     
     cart.items = []
+    flag_modified(cart, "items")
     db.commit()
     return None

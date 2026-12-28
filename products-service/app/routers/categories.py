@@ -6,7 +6,7 @@ import uuid
 import schemas
 import models
 from core.database import get_db
-from dependencies import get_current_user
+from dependencies import require_admin
 
 router = APIRouter(prefix="/categories", tags=["categories"])
 
@@ -48,7 +48,7 @@ async def get_category(
 async def create_category(
     category_data: schemas.CategoryCreate,
     db: Session = Depends(get_db),
-    current_user: schemas.UserResponse = Depends(get_current_user)
+    current_user: schemas.UserResponse = Depends(require_admin)
 ):
     existing_category = db.query(models.Categories).filter(
         models.Categories.slug == category_data.slug

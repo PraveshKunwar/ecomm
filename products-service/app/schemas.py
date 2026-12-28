@@ -1,5 +1,5 @@
-from pydantic import BaseModel, Field, field_validator, ConfigDict
-from typing import Optional, List
+from pydantic import BaseModel, Field, field_validator, model_validator, ConfigDict
+from typing import Optional, List, Any
 from datetime import datetime
 from uuid import UUID
 
@@ -93,10 +93,23 @@ class ProductInDB(ProductBase):
     reserved_quantity: int = Field(0, description="quantity reserved for orders")
     available_quantity: int = Field(0, description="available quantity (stock - reserved)")
 
+    @model_validator(mode="wrap")
+    @classmethod
+    def compute_available(cls, data: Any, handler):
+        obj = handler(data)
+        stock = getattr(data, "stock_quantity", None)
+        reserved = getattr(data, "reserved_quantity", None)
+        if stock is None and isinstance(data, dict):
+            stock = data.get("stock_quantity", obj.stock_quantity)
+            reserved = data.get("reserved_quantity", obj.reserved_quantity)
+        if stock is not None and reserved is not None:
+            obj.available_quantity = int(stock) - int(reserved)
+        return obj
+
     @property
     def is_in_stock(self) -> bool:
         return self.available_quantity > 0
-    
+
     model_config = ConfigDict(from_attributes=True)
 
 

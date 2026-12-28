@@ -5,7 +5,12 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 if config.DATABASE_URL:
-    engine = create_engine(config.DATABASE_URL)
+    engine = create_engine(
+        config.DATABASE_URL,
+        pool_size=20,
+        max_overflow=40,
+        pool_pre_ping=True,
+    )
 else:
     engine = create_engine(
         "sqlite:///./test.db",

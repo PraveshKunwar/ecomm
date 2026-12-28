@@ -40,7 +40,7 @@ async def register(user_data: UserCreate, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(db_user)
     
-    access_token = create_access_token({"sub": str(db_user.id)})
+    access_token = create_access_token({"sub": str(db_user.id), "is_admin": bool(db_user.is_admin)})
     refresh_token = create_refresh_token({"sub": str(db_user.id)})
 
     return {
@@ -60,7 +60,7 @@ async def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = 
         )
     access_token_expires = timedelta(minutes=30)
     access_token = create_access_token(
-        {"sub": str(user.id)},
+        {"sub": str(user.id), "is_admin": bool(user.is_admin)},
         expires_delta=access_token_expires
     )
     refresh_token = create_refresh_token({"sub": str(user.id)})
@@ -94,7 +94,7 @@ async def refresh(token_data: RefreshTokenRequest, db: Session = Depends(get_db)
             detail="user not found or inactive"
         )
     
-    access_token = create_access_token({"sub": str(user.id)})
+    access_token = create_access_token({"sub": str(user.id), "is_admin": bool(user.is_admin)})
     refresh_token = create_refresh_token({"sub": str(user.id)})
     
     return {

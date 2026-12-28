@@ -39,3 +39,12 @@ class ProductImages(Base):
     alt_text = Column(String(256))
     is_primary = Column(Boolean, default=False)
     display_order = Column(Integer, default=0)
+
+class Reservations(Base):
+    """One row per (order, product), which makes reserve and release safe to repeat."""
+    __tablename__ = "inventory_reservations"
+    order_id = Column(UUID(as_uuid=True), primary_key=True)
+    product_id = Column(UUID(as_uuid=True), primary_key=True)
+    quantity = Column(Integer, nullable=False)
+    status = Column(String(20), nullable=False)  # reserved | released
+    created_at = Column(DateTime(timezone=True), server_default=func.now())

@@ -11,7 +11,7 @@ from pathlib import Path
 import schemas
 import models
 from core.database import get_db
-from dependencies import get_current_user
+from dependencies import require_admin
 
 router = APIRouter(prefix="/products", tags=["products"])
 
@@ -92,7 +92,7 @@ async def create_product(
     is_active: bool = Form(True),
     image: Optional[UploadFile] = File(None),
     db: Session = Depends(get_db),
-    current_user: schemas.UserResponse = Depends(get_current_user)
+    current_user: schemas.UserResponse = Depends(require_admin)
 ):
     existing_product = db.query(models.Products).filter(
         models.Products.sku == sku
@@ -175,7 +175,7 @@ async def update_product(
     is_active: Optional[bool] = Form(None),
     image: Optional[UploadFile] = File(None),
     db: Session = Depends(get_db),
-    current_user: schemas.UserResponse = Depends(get_current_user)
+    current_user: schemas.UserResponse = Depends(require_admin)
 ):
     product = get_product_or_404(db, product_id)
     
@@ -264,7 +264,7 @@ async def update_product(
 async def delete_product(
     product_id: uuid.UUID,
     db: Session = Depends(get_db),
-    current_user: schemas.UserResponse = Depends(get_current_user)
+    current_user: schemas.UserResponse = Depends(require_admin)
 ):
     product = get_product_or_404(db, product_id)
     product.is_active = False
@@ -277,7 +277,7 @@ async def update_stock(
     product_id: uuid.UUID,
     stock_update: schemas.InventoryUpdateBase,
     db: Session = Depends(get_db),
-    current_user: schemas.UserResponse = Depends(get_current_user)
+    current_user: schemas.UserResponse = Depends(require_admin)
 ):
     product = get_product_or_404(db, product_id)
     
