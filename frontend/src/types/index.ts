@@ -31,7 +31,10 @@ export interface Product {
   price: number;
   sku: string;
   stock_quantity: number;
-  category: string | { id: string; name: string };
+  reserved_quantity?: number;
+  available_quantity?: number;
+  category?: { id: string; name: string } | null;
+  category_id?: string | null;
   images?: ProductImage[];
 }
 
@@ -82,7 +85,7 @@ export interface OrderStatusUpdate {
 }
 
 export interface Category {
-  id: number;
+  id: string;
   name: string;
   description?: string;
   is_active: boolean;
@@ -152,7 +155,7 @@ export interface ProductsQueryParams {
   skip?: number;
   limit?: number;
   search?: string;
-  category_id?: number;
+  category_id?: string;
   is_active?: boolean;
 }
 
@@ -160,7 +163,7 @@ export interface ProductCreate {
   name: string;
   description?: string;
   price: number;
-  category_id?: number;
+  category_id?: string;
   stock_quantity: number;
   sku?: string;
   is_active?: boolean;

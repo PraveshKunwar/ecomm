@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, Suspense } from "react";
 import { motion } from "framer-motion";
 import { useSearchParams } from "next/navigation";
 import { ProtectedRoute } from "@/src/components/Layout/ProtectedRoute";
@@ -12,12 +12,15 @@ import { ordersService } from "@/src/services/orders.api";
 import { Order, OrderStatus } from "@/src/types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/src/components/ui/card";
 import { Button } from "@/src/components/ui/button";
-import { Badge } from "@/src/components/ui/badge";
 import { Skeleton } from "@/src/components/ui/skeleton";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/src/components/ui/dialog";
 import { Package, ShoppingBag, Calendar, MapPin, CreditCard, CheckCircle2 } from "lucide-react";
 import { OrderStatusBadge } from "@/src/components/Orders/OrderStatusBadge";
 import Link from "next/link";
+import { PageHeader } from "@/src/components/Common/PageHeader";
+import { EmptyState } from "@/src/components/Common/EmptyState";
+import { PaymentStatusBadge } from "@/src/components/Orders/PaymentStatusBadge";
+import { cn } from "@/src/lib/utils";
 
 const formatCurrency = (amount: number): string => {
   return new Intl.NumberFormat("en-US", {
@@ -37,7 +40,17 @@ const formatDate = (dateString: string): string => {
   });
 };
 
-export default function MyOrdersPage() {
+// Left edge of each order card, matching its status badge
+const STATUS_EDGE: Record<string, string> = {
+  pending: "border-l-warning",
+  confirmed: "border-l-info",
+  processing: "border-l-info",
+  shipped: "border-l-primary",
+  delivered: "border-l-success",
+  cancelled: "border-l-destructive",
+};
+
+function MyOrders() {
   const { user } = useAuth();
   const searchParams = useSearchParams();
   const [orders, setOrders] = useState<Order[]>([]);
@@ -89,20 +102,18 @@ export default function MyOrdersPage() {
           transition={{ duration: 0.3 }}
           className="space-y-6"
         >
-          <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-3xl font-bold tracking-tight">My Orders</h1>
-              <p className="text-muted-foreground mt-1">
-                View your order history
-              </p>
-            </div>
-            <Link href="/store">
-              <Button variant="outline">
-                <ShoppingBag className="mr-2 h-4 w-4" />
-                Continue Shopping
+          <PageHeader
+            title="My Orders"
+            description="View your order history"
+            actions={
+              <Button asChild variant="outline">
+                <Link href="/store">
+                  <ShoppingBag className="h-4 w-4" />
+                  Continue Shopping
+                </Link>
               </Button>
-            </Link>
-          </div>
+            }
+          />
 
           {error && <ErrorMessage message={error} onRetry={fetchOrders} />}
 
@@ -121,20 +132,18 @@ export default function MyOrdersPage() {
               ))}
             </div>
           ) : orders.length === 0 ? (
-            <Card>
-              <CardContent className="pt-6">
-                <div className="flex flex-col items-center justify-center py-20">
-                  <Package className="h-12 w-12 text-muted-foreground mb-4" />
-                  <p className="text-muted-foreground mb-4">You haven't placed any orders yet</p>
+            <EmptyState
+              icon={Package}
+              title="You haven't placed any orders yet"
+              action={
+                <Button asChild>
                   <Link href="/store">
-                    <Button>
-                      <ShoppingBag className="mr-2 h-4 w-4" />
-                      Start Shopping
-                    </Button>
+                    <ShoppingBag className="h-4 w-4" />
+                    Start Shopping
                   </Link>
-                </div>
-              </CardContent>
-            </Card>
+                </Button>
+              }
+            />
           ) : (
             <div className="space-y-4">
               {orders.map((order, index) => (
@@ -144,7 +153,7 @@ export default function MyOrdersPage() {
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: index * 0.1 }}
                 >
-                  <Card className="hover:shadow-lg transition-shadow cursor-pointer" onClick={() => handleViewDetails(order)}>
+                  <Card className={cn("cursor-pointer border-l-4 transition-all hover:-translate-y-0.5 hover:shadow-lg", STATUS_EDGE[order.status])} onClick={() => handleViewDetails(order)}>
                     <CardContent className="pt-6">
                       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                         <div className="flex-1">
@@ -163,7 +172,7 @@ export default function MyOrdersPage() {
                             </div>
                             <div className="flex items-center gap-1">
                               <CreditCard className="h-4 w-4" />
-                              {order.payment_method || "N/A"}
+                              <span className="capitalize">{order.payment_method?.replace("_", " ") || "N/A"}</span>
                             </div>
                           </div>
                         </div>
@@ -199,9 +208,7 @@ export default function MyOrdersPage() {
                       </div>
                       <div>
                         <p className="text-sm font-medium text-muted-foreground mb-1">Payment Status</p>
-                        <Badge variant={selectedOrder.payment_status === "paid" ? "default" : "secondary"}>
-                          {selectedOrder.payment_status || "Pending"}
-                        </Badge>
+                        <PaymentStatusBadge status={selectedOrder.payment_status} />
                       </div>
                       <div>
                         <p className="text-sm font-medium text-muted-foreground mb-1">Order Date</p>
@@ -264,4 +271,11 @@ export default function MyOrdersPage() {
   );
 }
 
-
+// useSearchParams needs a Suspense boundary for the production build
+export default function MyOrdersPage() {
+  return (
+    <Suspense>
+      <MyOrders />
+    </Suspense>
+  );
+}

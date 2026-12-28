@@ -18,6 +18,8 @@ import { ShoppingCart, ArrowLeft, CreditCard, CheckCircle2 } from "lucide-react"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/src/components/ui/select";
 import { countries } from "@/src/data/countries";
 import Link from "next/link";
+import { PageHeader } from "@/src/components/Common/PageHeader";
+import { EmptyState } from "@/src/components/Common/EmptyState";
 
 const formatCurrency = (amount: number): string => {
   return new Intl.NumberFormat("en-US", {
@@ -104,6 +106,7 @@ export default function CheckoutPage() {
 
       toast({
         title: "Order Placed!",
+        variant: "success",
         description: `Your order ${order.order_number} has been placed successfully`,
       });
 
@@ -147,20 +150,19 @@ export default function CheckoutPage() {
     return (
       <ProtectedRoute>
         <MainLayout>
-          <Card>
-            <CardContent className="pt-6">
-              <div className="flex flex-col items-center justify-center py-20">
-                <ShoppingCart className="h-12 w-12 text-muted-foreground mb-4" />
-                <p className="text-muted-foreground mb-4">Your cart is empty</p>
+          <EmptyState
+            icon={ShoppingCart}
+            title="Your cart is empty"
+            description="Add something before checking out."
+            action={
+              <Button asChild>
                 <Link href="/store">
-                  <Button>
-                    <ArrowLeft className="mr-2 h-4 w-4" />
-                    Continue Shopping
-                  </Button>
+                  <ArrowLeft className="h-4 w-4" />
+                  Continue Shopping
                 </Link>
-              </div>
-            </CardContent>
-          </Card>
+              </Button>
+            }
+          />
         </MainLayout>
       </ProtectedRoute>
     );
@@ -175,27 +177,30 @@ export default function CheckoutPage() {
           transition={{ duration: 0.3 }}
           className="space-y-6"
         >
-          <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-3xl font-bold tracking-tight">Checkout</h1>
-              <p className="text-muted-foreground mt-1">
-                Complete your order
-              </p>
-            </div>
-            <Link href="/cart">
-              <Button variant="outline">
-                <ArrowLeft className="mr-2 h-4 w-4" />
-                Back to Cart
+          <PageHeader
+            title="Checkout"
+            description="Complete your order"
+            actions={
+              <Button asChild variant="outline">
+                <Link href="/cart">
+                  <ArrowLeft className="h-4 w-4" />
+                  Back to Cart
+                </Link>
               </Button>
-            </Link>
-          </div>
+            }
+          />
 
           <form onSubmit={handleSubmit}>
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               <div className="lg:col-span-2 space-y-6">
                 <Card>
                   <CardHeader>
-                    <CardTitle>Shipping Address</CardTitle>
+                    <CardTitle className="flex items-center gap-3">
+                      <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-sm text-primary-foreground">
+                        1
+                      </span>
+                      Shipping Address
+                    </CardTitle>
                   </CardHeader>
                   <CardContent className="space-y-4">
                     <div className="space-y-2">
@@ -215,7 +220,7 @@ export default function CheckoutPage() {
                         <p className="text-sm text-destructive">{errors.street}</p>
                       )}
                     </div>
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                       <div className="space-y-2">
                         <Label htmlFor="city">City *</Label>
                         <Input
@@ -251,7 +256,7 @@ export default function CheckoutPage() {
                         )}
                       </div>
                     </div>
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                       <div className="space-y-2">
                         <Label htmlFor="postal_code">Postal Code *</Label>
                         <Input
@@ -301,29 +306,34 @@ export default function CheckoutPage() {
 
                 <Card>
                   <CardHeader>
-                    <CardTitle>Payment Method</CardTitle>
+                    <CardTitle className="flex items-center gap-3">
+                      <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-sm text-primary-foreground">
+                        2
+                      </span>
+                      Payment Method
+                    </CardTitle>
                   </CardHeader>
                   <CardContent>
                     <RadioGroup
                       value={paymentMethod}
                       onValueChange={setPaymentMethod}
                     >
-                      <div className="flex items-center space-x-2">
+                      <div className="flex items-center space-x-3 rounded-lg border p-4 transition-colors has-[[data-state=checked]]:border-primary has-[[data-state=checked]]:bg-primary/5">
                         <RadioGroupItem value="credit_card" id="credit_card" />
-                        <Label htmlFor="credit_card" className="cursor-pointer">
+                        <Label htmlFor="credit_card" className="flex-1 cursor-pointer">
                           <CreditCard className="inline mr-2 h-4 w-4" />
                           Credit Card
                         </Label>
                       </div>
-                      <div className="flex items-center space-x-2 mt-2">
+                      <div className="flex items-center space-x-3 rounded-lg border p-4 transition-colors has-[[data-state=checked]]:border-primary has-[[data-state=checked]]:bg-primary/5 mt-3">
                         <RadioGroupItem value="paypal" id="paypal" />
-                        <Label htmlFor="paypal" className="cursor-pointer">
+                        <Label htmlFor="paypal" className="flex-1 cursor-pointer">
                           PayPal
                         </Label>
                       </div>
-                      <div className="flex items-center space-x-2 mt-2">
+                      <div className="flex items-center space-x-3 rounded-lg border p-4 transition-colors has-[[data-state=checked]]:border-primary has-[[data-state=checked]]:bg-primary/5 mt-3">
                         <RadioGroupItem value="bank_transfer" id="bank_transfer" />
-                        <Label htmlFor="bank_transfer" className="cursor-pointer">
+                        <Label htmlFor="bank_transfer" className="flex-1 cursor-pointer">
                           Bank Transfer
                         </Label>
                       </div>
@@ -333,7 +343,7 @@ export default function CheckoutPage() {
               </div>
 
               <div className="lg:col-span-1">
-                <Card className="sticky top-4">
+                <Card className="sticky top-20">
                   <CardHeader>
                     <CardTitle>Order Summary</CardTitle>
                   </CardHeader>

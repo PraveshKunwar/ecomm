@@ -11,6 +11,9 @@ import { Badge } from "@/src/components/ui/badge";
 import { Skeleton } from "@/src/components/ui/skeleton";
 import { ShoppingCart, Trash2, Plus, Minus, ArrowRight } from "lucide-react";
 import Link from "next/link";
+import { PageHeader } from "@/src/components/Common/PageHeader";
+import { EmptyState } from "@/src/components/Common/EmptyState";
+import { productImageUrl } from "@/src/lib/images";
 import { useRouter } from "next/navigation";
 
 const formatCurrency = (amount: number): string => {
@@ -65,36 +68,33 @@ export default function CartPage() {
           transition={{ duration: 0.3 }}
           className="space-y-6"
         >
-          <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-3xl font-bold tracking-tight">Shopping Cart</h1>
-              <p className="text-muted-foreground mt-1">
-                {cartItems.length} item{cartItems.length !== 1 ? "s" : ""} in your cart
-              </p>
-            </div>
-            {cartItems.length > 0 && (
-              <Button variant="outline" onClick={clearCart}>
-                <Trash2 className="mr-2 h-4 w-4" />
-                Clear Cart
-              </Button>
-            )}
-          </div>
+          <PageHeader
+            title="Shopping Cart"
+            description={`${cartItems.length} item${cartItems.length !== 1 ? "s" : ""} in your cart`}
+            actions={
+              cartItems.length > 0 && (
+                <Button variant="outline" onClick={clearCart}>
+                  <Trash2 className="h-4 w-4" />
+                  Clear Cart
+                </Button>
+              )
+            }
+          />
 
           {cartItems.length === 0 ? (
-            <Card>
-              <CardContent className="pt-6">
-                <div className="flex flex-col items-center justify-center py-20">
-                  <ShoppingCart className="h-12 w-12 text-muted-foreground mb-4" />
-                  <p className="text-muted-foreground mb-4">Your cart is empty</p>
+            <EmptyState
+              icon={ShoppingCart}
+              title="Your cart is empty"
+              description="Add something from the store to get started."
+              action={
+                <Button asChild>
                   <Link href="/store">
-                    <Button>
-                      <ArrowRight className="mr-2 h-4 w-4" />
-                      Continue Shopping
-                    </Button>
+                    Continue Shopping
+                    <ArrowRight className="h-4 w-4" />
                   </Link>
-                </div>
-              </CardContent>
-            </Card>
+                </Button>
+              }
+            />
           ) : (
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               <div className="lg:col-span-2 space-y-4">
@@ -108,15 +108,23 @@ export default function CartPage() {
                     <Card>
                       <CardContent className="pt-6">
                         <div className="flex gap-4">
-                          <div className="w-24 h-24 bg-muted rounded-lg flex items-center justify-center shrink-0">
-                            <ShoppingCart className="h-8 w-8 text-muted-foreground" />
+                          <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted">
+                            {productImageUrl(item.product) ? (
+                              <img
+                                src={productImageUrl(item.product)!}
+                                alt={item.product.name}
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              <ShoppingCart className="h-8 w-8 text-muted-foreground" />
+                            )}
                           </div>
                           <div className="flex-1">
                             <div className="flex items-start justify-between">
                               <div>
                                 <h3 className="font-semibold text-lg">{item.product.name}</h3>
                                 <p className="text-sm text-muted-foreground mt-1">
-                                  {item.product.category || "Uncategorized"}
+                                  {item.product.category?.name || "Uncategorized"}
                                 </p>
                                 <p className="text-lg font-bold mt-2">
                                   {formatCurrency(item.unit_price)}
@@ -125,6 +133,8 @@ export default function CartPage() {
                               <Button
                                 variant="ghost"
                                 size="icon"
+                                aria-label="Remove item"
+                                className="text-muted-foreground hover:text-destructive"
                                 onClick={() => removeFromCart(item.product.id)}
                               >
                                 <Trash2 className="h-4 w-4" />
@@ -147,7 +157,7 @@ export default function CartPage() {
               </div>
 
               <div className="lg:col-span-1">
-                <Card className="sticky top-4">
+                <Card className="sticky top-20">
                   <CardHeader>
                     <CardTitle>Order Summary</CardTitle>
                   </CardHeader>

@@ -1,7 +1,7 @@
 "use client";
 
 import { OrderStatus } from "@/src/types";
-import { Badge } from "@/src/components/ui/badge";
+import { Badge, BadgeProps } from "@/src/components/ui/badge";
 import { cn } from "@/src/lib/utils";
 
 interface OrderStatusBadgeProps {
@@ -10,67 +10,33 @@ interface OrderStatusBadgeProps {
   className?: string;
 }
 
-const getStatusVariant = (status: OrderStatus): "default" | "secondary" | "destructive" | "outline" => {
-  switch (status) {
-    case "pending":
-      return "secondary";
-    case "processing":
-      return "default";
-    case "shipped":
-      return "outline";
-    case "delivered":
-      return "default";
-    case "cancelled":
-      return "destructive";
-    default:
-      return "outline";
-  }
+const VARIANTS: Record<string, BadgeProps["variant"]> = {
+  pending: "warning",
+  confirmed: "info",
+  processing: "info",
+  shipped: "default",
+  delivered: "success",
+  cancelled: "destructive",
 };
 
-const getStatusLabel = (status: OrderStatus): string => {
-  switch (status) {
-    case "pending":
-      return "Pending";
-    case "processing":
-      return "Processing";
-    case "shipped":
-      return "Shipped";
-    case "delivered":
-      return "Delivered";
-    case "cancelled":
-      return "Cancelled";
-    default:
-      return status;
-  }
-};
-
-const getSizeStyles = (size: "sm" | "md" | "lg"): string => {
-  switch (size) {
-    case "sm":
-      return "text-xs px-2 py-0.5";
-    case "md":
-      return "text-sm px-2.5 py-1";
-    case "lg":
-      return "text-base px-3 py-1.5";
-    default:
-      return "text-sm px-2.5 py-1";
-  }
+const SIZES = {
+  sm: "text-xs px-2 py-0.5",
+  md: "text-sm px-2.5 py-1",
+  lg: "text-base px-3 py-1.5",
 };
 
 export const OrderStatusBadge = ({
   status,
   size = "md",
-  className = "",
-}: OrderStatusBadgeProps) => {
-  const variant = getStatusVariant(status);
-  const sizeStyles = getSizeStyles(size);
-  const label = getStatusLabel(status);
-
-  return (
-    <Badge variant={variant} className={cn(sizeStyles, className)}>
-      {label}
-    </Badge>
-  );
-};
+  className,
+}: OrderStatusBadgeProps) => (
+  <Badge
+    variant={VARIANTS[status] ?? "outline"}
+    className={cn("gap-1.5 capitalize", SIZES[size], className)}
+  >
+    <span className="h-1.5 w-1.5 rounded-full bg-current" />
+    {status}
+  </Badge>
+);
 
 export default OrderStatusBadge;

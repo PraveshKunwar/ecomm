@@ -4,13 +4,12 @@ import { useState, useEffect, useMemo, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { ProtectedRoute } from "@/src/components/Layout/ProtectedRoute";
 import { MainLayout } from "@/src/components/Layout/MainLayout";
-import { LoadingSpinner } from "@/src/components/Common/LoadingSpinner";
 import { ErrorMessage } from "@/src/components/Common/ErrorMessage";
 import { SearchBar } from "@/src/components/Common/SearchBar";
 import { productsService } from "@/src/services/products.api";
 import { Product, Category } from "@/src/types";
 import { Button } from "@/src/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/src/components/ui/card";
+import { Card, CardContent } from "@/src/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -39,12 +38,17 @@ import {
 } from "@/src/components/ui/table";
 import { Download, Filter, X, Plus } from "lucide-react";
 import { useToast } from "@/src/components/ui/use-toast";
+import { PageHeader } from "@/src/components/Common/PageHeader";
+import { EmptyState } from "@/src/components/Common/EmptyState";
+import { ListSkeleton } from "@/src/components/Common/ListSkeleton";
+import { StatCard } from "@/src/components/Common/StatCard";
+import { AlertTriangle, Boxes, DollarSign, PackageX } from "lucide-react";
 
 type StockFilter = "all" | "in-stock" | "low-stock" | "out-of-stock";
 
 interface FilterState {
   search: string;
-  categoryId: number | null;
+  categoryId: string | null;
   stockStatus: StockFilter;
 }
 
@@ -54,12 +58,12 @@ const getStockStatus = (quantity: number): StockFilter => {
   return "in-stock";
 };
 
-const getStockBadgeVariant = (status: StockFilter): "default" | "secondary" | "destructive" => {
+const getStockBadgeVariant = (status: StockFilter): "success" | "warning" | "destructive" | "outline" => {
   switch (status) {
     case "in-stock":
-      return "default";
+      return "success";
     case "low-stock":
-      return "secondary";
+      return "warning";
     case "out-of-stock":
       return "destructive";
     default:
@@ -210,7 +214,7 @@ export default function InventoryPage() {
     setCurrentPage(1);
   }, []);
 
-  const handleCategoryFilter = (categoryId: number | null) => {
+  const handleCategoryFilter = (categoryId: string | null) => {
     setFilters((prev) => ({ ...prev, categoryId }));
     setCurrentPage(1);
   };
@@ -252,6 +256,7 @@ export default function InventoryPage() {
       });
       toast({
         title: "Success",
+        variant: "success",
         description: "Product restocked successfully",
       });
       closeRestockModal();
@@ -285,6 +290,7 @@ export default function InventoryPage() {
     document.body.removeChild(link);
     toast({
       title: "Success",
+      variant: "success",
       description: "Inventory report exported successfully",
     });
   };
@@ -305,7 +311,7 @@ export default function InventoryPage() {
       return [
         product.sku || "",
         product.name,
-        product.category || "",
+        product.category?.name || "",
         product.stock_quantity.toString(),
         product.price.toFixed(2),
         (product.price * product.stock_quantity).toFixed(2),
@@ -333,62 +339,26 @@ export default function InventoryPage() {
           transition={{ duration: 0.3 }}
           className="space-y-6"
         >
-          <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-3xl font-bold tracking-tight">Inventory</h1>
-              <p className="text-muted-foreground mt-1">
-                Manage stock levels and restock products
-              </p>
-            </div>
-            <Button
-              onClick={handleExportInventory}
-              disabled={filteredProducts.length === 0}
-              variant="outline"
-            >
-              <Download className="mr-2 h-4 w-4" />
-              Export Report
-            </Button>
-          </div>
+          <PageHeader
+            title="Inventory"
+            description="Manage stock levels and restock products"
+            actions={
+              <Button
+                onClick={handleExportInventory}
+                disabled={filteredProducts.length === 0}
+                variant="outline"
+              >
+                <Download className="h-4 w-4" />
+                Export Report
+              </Button>
+            }
+          />
 
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Total Stock</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">{inventoryStats.totalStock}</div>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Total Value</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">
-                  {formatCurrency(inventoryStats.totalValue)}
-                </div>
-              </CardContent>
-            </Card>
-            <Card className={inventoryStats.lowStockCount > 0 ? "border-yellow-500 ring-1 ring-yellow-500" : ""}>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Low Stock Items</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold text-yellow-600">
-                  {inventoryStats.lowStockCount}
-                </div>
-              </CardContent>
-            </Card>
-            <Card className={inventoryStats.outOfStockCount > 0 ? "border-destructive ring-1 ring-destructive" : ""}>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Out of Stock</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold text-destructive">
-                  {inventoryStats.outOfStockCount}
-                </div>
-              </CardContent>
-            </Card>
+            <StatCard title="Total Stock" value={inventoryStats.totalStock} icon={Boxes} />
+            <StatCard title="Total Value" value={formatCurrency(inventoryStats.totalValue)} icon={DollarSign} tone="success" />
+            <StatCard title="Low Stock Items" value={inventoryStats.lowStockCount} icon={AlertTriangle} tone="warning" />
+            <StatCard title="Out of Stock" value={inventoryStats.outOfStockCount} icon={PackageX} tone="destructive" />
           </div>
 
           <div className="flex flex-col sm:flex-row gap-4">
@@ -440,7 +410,7 @@ export default function InventoryPage() {
                           value={filters.categoryId?.toString() || "all"}
                           onValueChange={(value) =>
                             handleCategoryFilter(
-                              value && value !== "all" ? parseInt(value, 10) : null
+                              value && value !== "all" ? value : null
                             )
                           }
                         >
@@ -502,23 +472,19 @@ export default function InventoryPage() {
           {error && <ErrorMessage message={error} onRetry={fetchProducts} />}
 
           {loading ? (
-            <div className="flex justify-center items-center py-16">
-              <LoadingSpinner />
-            </div>
+            <ListSkeleton />
           ) : filteredProducts.length === 0 ? (
-            <Card>
-              <CardContent className="pt-6">
-                <div className="text-center py-16">
-                  <p className="text-muted-foreground">
-                    {filters.search || filters.stockStatus !== "all"
-                      ? "Try adjusting your search or filter criteria"
-                      : "Add products to manage inventory"}
-                  </p>
-                </div>
-              </CardContent>
-            </Card>
+            <EmptyState
+              icon={Boxes}
+              title="No products to show"
+              description={
+                filters.search || filters.stockStatus !== "all"
+                  ? "Try adjusting your search or filter criteria"
+                  : "Add products to manage inventory"
+              }
+            />
           ) : (
-            <Card>
+            <Card className="overflow-hidden">
               <div className="overflow-x-auto">
                 <Table>
                   <TableHeader>
@@ -545,7 +511,7 @@ export default function InventoryPage() {
                           initial={{ opacity: 0 }}
                           animate={{ opacity: 1 }}
                           transition={{ delay: index * 0.05 }}
-                          className={isLowOrOut ? "bg-yellow-50 dark:bg-yellow-950/20" : ""}
+                          className={isLowOrOut ? "bg-warning/10" : ""}
                         >
                           <TableCell className="font-medium">
                             {product.name}
@@ -554,14 +520,14 @@ export default function InventoryPage() {
                             {product.sku || "-"}
                           </TableCell>
                           <TableCell className="text-muted-foreground">
-                            {product.category || "-"}
+                            {product.category?.name || "-"}
                           </TableCell>
                           <TableCell
                             className={
                               stockStatus === "out-of-stock"
                                 ? "text-destructive font-medium"
                                 : stockStatus === "low-stock"
-                                ? "text-yellow-600 font-medium"
+                                ? "font-semibold text-warning-foreground dark:text-warning"
                                 : "font-medium"
                             }
                           >

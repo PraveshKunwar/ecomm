@@ -7,7 +7,7 @@ import { Badge } from "@/src/components/ui/badge";
 import { Button } from "@/src/components/ui/button";
 import { Edit, Trash2, Image as ImageIcon } from "lucide-react";
 import { cn } from "@/src/lib/utils";
-import { PRODUCTS_SERVICE_URL } from "@/src/utils/constants";
+import { productImageUrl } from "@/src/lib/images";
 
 type StockStatus = "in-stock" | "low-stock" | "out-of-stock";
 
@@ -24,12 +24,12 @@ const getStockStatus = (quantity: number): StockStatus => {
   return "in-stock";
 };
 
-const getStockBadgeVariant = (status: StockStatus): "default" | "secondary" | "destructive" => {
+const getStockBadgeVariant = (status: StockStatus): "success" | "warning" | "destructive" => {
   switch (status) {
     case "in-stock":
-      return "default";
+      return "success";
     case "low-stock":
-      return "secondary";
+      return "warning";
     case "out-of-stock":
       return "destructive";
   }
@@ -66,10 +66,7 @@ export const ProductCard = ({
     onDelete(product);
   };
 
-  const primaryImage = product.images?.find(img => img.is_primary) || product.images?.[0];
-  const imageUrl = primaryImage 
-    ? `${PRODUCTS_SERVICE_URL.replace(/\/$/, '')}${primaryImage.url}`
-    : null;
+  const imageUrl = productImageUrl(product);
 
   return (
     <motion.div
@@ -82,12 +79,12 @@ export const ProductCard = ({
         className="group cursor-pointer overflow-hidden transition-all hover:shadow-lg"
         onClick={() => onClick(product)}
       >
-        <div className="relative aspect-square bg-muted overflow-hidden">
+        <div className="relative aspect-[4/3] bg-muted overflow-hidden">
           {imageUrl ? (
             <img
               src={imageUrl}
-              alt={primaryImage?.alt_text || product.name}
-              className="w-full h-full object-cover"
+              alt={product.name}
+              className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
             />
           ) : (
             <div className="absolute inset-0 flex items-center justify-center">
@@ -95,11 +92,11 @@ export const ProductCard = ({
             </div>
           )}
           <div className="absolute top-2 right-2">
-            <Badge variant={badgeVariant} className="text-xs">
+            <Badge variant={badgeVariant} className={cn("text-xs shadow-sm", stockStatus !== "out-of-stock" && "bg-card")}>
               {stockLabel}
             </Badge>
           </div>
-          <div className="absolute bottom-2 right-2 flex gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+          <div className="absolute bottom-2 right-2 flex gap-1 transition-opacity focus-within:opacity-100 md:opacity-0 md:group-hover:opacity-100">
             <Button
               size="icon"
               variant="secondary"
@@ -133,7 +130,7 @@ export const ProductCard = ({
           </div>
           {product.category && (
             <Badge variant="outline" className="text-xs">
-              {typeof product.category === 'string' ? product.category : product.category.name}
+              {product.category.name}
             </Badge>
           )}
         </CardContent>

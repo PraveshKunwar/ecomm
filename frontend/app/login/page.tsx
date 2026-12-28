@@ -13,6 +13,7 @@ import { Checkbox } from "@/src/components/ui/checkbox";
 import { Alert, AlertDescription } from "@/src/components/ui/alert";
 import { AlertCircle } from "lucide-react";
 import Link from "next/link";
+import { AuthShell } from "@/src/components/Layout/AuthShell";
 
 export default function LoginPage() {
   const [email, setEmail] = useState<string>("");
@@ -57,16 +58,15 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background p-4">
+    <AuthShell>
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.3 }}
-        className="w-full max-w-md"
       >
         <Card>
           <CardHeader className="space-y-1 text-center">
-            <CardTitle className="text-3xl font-bold">E-commerce Admin</CardTitle>
+            <CardTitle className="text-2xl font-bold">Welcome back</CardTitle>
             <CardDescription>Sign in to your account</CardDescription>
           </CardHeader>
           <CardContent>
@@ -147,6 +147,6 @@ export default function LoginPage() {
           </CardFooter>
         </Card>
       </motion.div>
-    </div>
+    </AuthShell>
   );
 }

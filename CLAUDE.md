@@ -59,7 +59,7 @@ Calls go through `orders-service/app/services/http_client.py`, which retries tra
 
 ## Frontend
 
-Next.js 16 App Router, React 19, Tailwind 4, shadcn/Radix. Pages are in `frontend/app/`, everything else in `frontend/src/`; the `@/` alias maps to `frontend/`, so imports look like `@/src/...`.
+Next.js 16 App Router, React 19, Tailwind 4, shadcn/Radix. Theme colors are CSS variables in `app/globals.css`, exposed through `@theme` (there is no `tailwind.config.ts`); use those tokens rather than fixed colors so light and dark both work. Pages are in `frontend/app/`, everything else in `frontend/src/`; the `@/` alias maps to `frontend/`, so imports look like `@/src/...`.
 
 Data flows pages → `src/hooks/` → `src/services/*.api.ts` → one axios instance per backend (`api.client.ts`), which attaches the token from `localStorage` and redirects to `/login` on 401. The cart ID is generated client-side and kept in `localStorage`.
 

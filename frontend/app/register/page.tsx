@@ -14,6 +14,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Alert, AlertDescription } from "@/src/components/ui/alert";
 import { AlertCircle } from "lucide-react";
 import Link from "next/link";
+import { AuthShell } from "@/src/components/Layout/AuthShell";
 
 export default function RegisterPage() {
   const [email, setEmail] = useState<string>("");
@@ -106,16 +107,15 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background p-4">
+    <AuthShell>
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.3 }}
-        className="w-full max-w-md"
       >
         <Card>
           <CardHeader className="space-y-1 text-center">
-            <CardTitle className="text-3xl font-bold">Create Account</CardTitle>
+            <CardTitle className="text-2xl font-bold">Create account</CardTitle>
             <CardDescription>Sign up for E-commerce Admin</CardDescription>
           </CardHeader>
           <CardContent>
@@ -215,6 +215,6 @@ export default function RegisterPage() {
           </CardFooter>
         </Card>
       </motion.div>
-    </div>
+    </AuthShell>
   );
 }

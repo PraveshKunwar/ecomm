@@ -13,11 +13,11 @@ export const MainLayout = ({ children }: MainLayoutProps) => {
 
   return (
     <div className="min-h-screen bg-background">
-      <Header onMenuToggle={() => setSidebarOpen(!sidebarOpen)} />
-      <div className="flex relative">
-        <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
-        <main className="flex-1 md:ml-64 transition-all duration-300 min-h-[calc(100vh-4rem)]">
-          <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+      <div className="md:pl-64">
+        <Header onMenuToggle={() => setSidebarOpen(!sidebarOpen)} />
+        <main className="min-h-[calc(100vh-4rem)]">
+          <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
             {children}
           </div>
         </main>

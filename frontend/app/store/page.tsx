@@ -17,8 +17,10 @@ import { Skeleton } from "@/src/components/ui/skeleton";
 import { ShoppingCart, Search, Package, Plus, Minus, Image as ImageIcon } from "lucide-react";
 import { useCart } from "@/src/hooks/useCart";
 import { useToast } from "@/src/components/ui/use-toast";
-import { PRODUCTS_SERVICE_URL } from "@/src/utils/constants";
 import Link from "next/link";
+import { PageHeader } from "@/src/components/Common/PageHeader";
+import { EmptyState } from "@/src/components/Common/EmptyState";
+import { productImageUrl } from "@/src/lib/images";
 
 const formatCurrency = (amount: number): string => {
   return new Intl.NumberFormat("en-US", {
@@ -26,6 +28,10 @@ const formatCurrency = (amount: number): string => {
     currency: "USD",
   }).format(amount);
 };
+
+// Stock that is not already reserved by other orders
+const availableUnits = (product: Product): number =>
+  product.available_quantity ?? product.stock_quantity;
 
 export default function StorePage() {
   const [products, setProducts] = useState<Product[]>([]);
@@ -49,7 +55,7 @@ export default function StorePage() {
         params.search = search;
       }
       if (selectedCategory !== "all") {
-        params.category_id = parseInt(selectedCategory, 10);
+        params.category_id = selectedCategory;
       }
       const response = await productsService.getProducts(params);
       const productsList = Array.isArray(response)
@@ -97,10 +103,10 @@ export default function StorePage() {
       });
       return;
     }
-    if (product.stock_quantity < quantity) {
+    if (availableUnits(product) < quantity) {
       toast({
         title: "Insufficient stock",
-        description: `Only ${product.stock_quantity} items available`,
+        description: `Only ${availableUnits(product)} items available`,
         variant: "destructive",
       });
       return;
@@ -118,28 +124,23 @@ export default function StorePage() {
           transition={{ duration: 0.3 }}
           className="space-y-6"
         >
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-            <div>
-              <h1 className="text-3xl font-bold tracking-tight">Store</h1>
-              <p className="text-muted-foreground mt-1">
-                Browse and shop our products
-              </p>
-            </div>
-            <Link href="/cart">
-              <Button variant="outline" className="relative">
-                <ShoppingCart className="mr-2 h-4 w-4" />
-                Cart
-                {getTotalItems() > 0 && (
-                  <Badge
-                    variant="secondary"
-                    className="ml-2 h-5 w-5 rounded-full p-0 flex items-center justify-center"
-                  >
-                    {getTotalItems()}
-                  </Badge>
-                )}
+          <PageHeader
+            title="Store"
+            description="Browse and shop our products"
+            actions={
+              <Button asChild variant="outline">
+                <Link href="/cart">
+                  <ShoppingCart className="h-4 w-4" />
+                  Cart
+                  {getTotalItems() > 0 && (
+                    <Badge className="h-5 min-w-5 justify-center px-1.5">
+                      {getTotalItems()}
+                    </Badge>
+                  )}
+                </Link>
               </Button>
-            </Link>
-          </div>
+            }
+          />
 
           <div className="flex flex-col sm:flex-row gap-4">
             <div className="flex-1">
@@ -186,19 +187,18 @@ export default function StorePage() {
               ))}
             </div>
           ) : products.length === 0 ? (
-            <Card>
-              <CardContent className="pt-6">
-                <div className="flex flex-col items-center justify-center py-20">
-                  <Package className="h-12 w-12 text-muted-foreground mb-4" />
-                  <p className="text-muted-foreground mb-4">No products found</p>
-                  {search && (
-                    <Button variant="outline" onClick={() => setSearch("")}>
-                      Clear search
-                    </Button>
-                  )}
-                </div>
-              </CardContent>
-            </Card>
+            <EmptyState
+              icon={Package}
+              title="No products found"
+              description="Try a different search or category."
+              action={
+                search && (
+                  <Button variant="outline" onClick={() => setSearch("")}>
+                    Clear search
+                  </Button>
+                )
+              }
+            />
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
               {products.map((product, index) => (
@@ -208,56 +208,43 @@ export default function StorePage() {
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: index * 0.05 }}
                 >
-                  <Card className="h-full flex flex-col hover:shadow-lg transition-shadow">
-                    <CardHeader className="pb-3">
-                      <div className="aspect-square w-full bg-muted rounded-lg mb-4 overflow-hidden relative">
-                        {(() => {
-                          const primaryImage = product.images?.find(img => img.is_primary) || product.images?.[0];
-                          const imageUrl = primaryImage 
-                            ? `${PRODUCTS_SERVICE_URL.replace(/\/$/, '')}${primaryImage.url}`
-                            : null;
-                          
-                          return imageUrl ? (
-                            <img
-                              src={imageUrl}
-                              alt={primaryImage?.alt_text || product.name}
-                              className="w-full h-full object-cover"
-                            />
-                          ) : (
-                            <div className="absolute inset-0 flex items-center justify-center">
-                              {product.description ? (
-                                <div className="p-4 text-center text-sm text-muted-foreground">
-                                  {product.description.substring(0, 100)}
-                                  {product.description.length > 100 ? "..." : ""}
-                                </div>
-                              ) : (
-                                <Package className="h-16 w-16 text-muted-foreground" />
-                              )}
-                            </div>
-                          );
-                        })()}
-                      </div>
-                      <CardTitle className="text-lg line-clamp-2">
+                  <Card className="group flex h-full flex-col overflow-hidden transition-all hover:-translate-y-1 hover:shadow-xl">
+                    <div className="relative aspect-[4/3] w-full overflow-hidden bg-muted">
+                      {productImageUrl(product) ? (
+                        <img
+                          src={productImageUrl(product)!}
+                          alt={product.name}
+                          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                        />
+                      ) : (
+                        <div className="absolute inset-0 flex items-center justify-center">
+                          <Package className="h-14 w-14 text-muted-foreground/60" />
+                        </div>
+                      )}
+                      <Badge
+                        variant={availableUnits(product) > 0 ? "secondary" : "destructive"}
+                        className="absolute left-3 top-3 shadow-sm"
+                      >
+                        {availableUnits(product) > 0
+                          ? `${availableUnits(product)} available`
+                          : "Out of stock"}
+                      </Badge>
+                    </div>
+                    <CardHeader className="p-4 pb-2">
+                      {product.category && (
+                        <p className="text-xs font-semibold uppercase tracking-wide text-primary">
+                          {product.category.name}
+                        </p>
+                      )}
+                      <CardTitle className="line-clamp-2 text-base leading-snug">
                         {product.name}
                       </CardTitle>
-                      <div className="flex items-center gap-2 mt-2">
-                        <Badge variant={product.stock_quantity > 0 ? "default" : "destructive"}>
-                          {product.stock_quantity > 0
-                            ? `${product.stock_quantity} in stock`
-                            : "Out of stock"}
-                        </Badge>
-                      </div>
                     </CardHeader>
-                    <CardContent className="flex-1 flex flex-col justify-between pt-0">
-                      <div className="mb-4">
-                        <p className="text-2xl font-bold">{formatCurrency(product.price)}</p>
-                        {product.category && (
-                          <p className="text-sm text-muted-foreground mt-1">
-                            {typeof product.category === 'string' ? product.category : product.category.name}
-                          </p>
-                        )}
-                      </div>
-                      {product.stock_quantity > 0 ? (
+                    <CardContent className="flex flex-1 flex-col justify-between p-4 pt-0">
+                      <p className="mb-4 text-2xl font-bold">
+                        {formatCurrency(product.price)}
+                      </p>
+                      {availableUnits(product) > 0 ? (
                         <div className="space-y-2">
                           <div className="flex items-center gap-2">
                             <Button
@@ -278,7 +265,7 @@ export default function StorePage() {
                               className="h-8 w-8"
                               onClick={() => handleQuantityChange(product.id, 1)}
                               disabled={
-                                (quantities[product.id] || 0) >= product.stock_quantity
+                                (quantities[product.id] || 0) >= availableUnits(product)
                               }
                             >
                               <Plus className="h-4 w-4" />
@@ -294,7 +281,7 @@ export default function StorePage() {
                           </Button>
                         </div>
                       ) : (
-                        <Button className="w-full" disabled>
+                        <Button variant="secondary" className="w-full" disabled>
                           Out of Stock
                         </Button>
                       )}

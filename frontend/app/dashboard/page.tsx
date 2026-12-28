@@ -4,7 +4,6 @@ import { useState, useEffect, useCallback } from "react";
 import { motion } from "framer-motion";
 import { ProtectedRoute } from "@/src/components/Layout/ProtectedRoute";
 import { MainLayout } from "@/src/components/Layout/MainLayout";
-import { LoadingSpinner } from "@/src/components/Common/LoadingSpinner";
 import { ErrorMessage } from "@/src/components/Common/ErrorMessage";
 import { OrderStatusBadge } from "@/src/components/Orders/OrderStatusBadge";
 import { productsService } from "@/src/services/products.api";
@@ -28,6 +27,9 @@ import {
   TrendingUp,
 } from "lucide-react";
 import Link from "next/link";
+import { PageHeader } from "@/src/components/Common/PageHeader";
+import { ListSkeleton } from "@/src/components/Common/ListSkeleton";
+import { StatCard } from "@/src/components/Common/StatCard";
 
 interface DashboardStats {
   totalOrders: number;
@@ -57,52 +59,6 @@ const formatDate = (dateString: string): string => {
     hour: "2-digit",
     minute: "2-digit",
   });
-};
-
-const StatCard = ({
-  title,
-  value,
-  icon: Icon,
-  variant = "default",
-  highlight = false,
-}: {
-  title: string;
-  value: string;
-  icon: React.ElementType;
-  variant?: "default" | "secondary" | "destructive";
-  highlight?: boolean;
-}) => {
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3 }}
-    >
-      <Card
-        className={highlight ? "border-yellow-500 ring-1 ring-yellow-500" : ""}
-      >
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-          <CardTitle className="text-sm font-medium text-muted-foreground">
-            {title}
-          </CardTitle>
-          <div
-            className={`p-2 rounded-lg ${
-              variant === "destructive"
-                ? "bg-destructive/10 text-destructive"
-                : variant === "secondary"
-                ? "bg-secondary"
-                : "bg-primary/10 text-primary"
-            }`}
-          >
-            <Icon className="h-4 w-4" />
-          </div>
-        </CardHeader>
-        <CardContent>
-          <div className="text-2xl font-bold">{value}</div>
-        </CardContent>
-      </Card>
-    </motion.div>
-  );
 };
 
 export default function DashboardPage() {
@@ -202,17 +158,13 @@ export default function DashboardPage() {
           transition={{ duration: 0.3 }}
           className="space-y-8"
         >
-          <div>
-            <h1 className="text-3xl font-bold tracking-tight">Dashboard</h1>
-            <p className="text-muted-foreground mt-1">
-              Overview of your store performance
-            </p>
-          </div>
+          <PageHeader
+            title="Dashboard"
+            description="Overview of your store performance"
+          />
 
           {loading ? (
-            <div className="flex justify-center items-center py-16">
-              <LoadingSpinner size="lg" />
-            </div>
+            <ListSkeleton rows={6} />
           ) : error ? (
             <ErrorMessage message={error} onRetry={fetchDashboardData} />
           ) : (
@@ -225,20 +177,21 @@ export default function DashboardPage() {
                 />
                 <StatCard
                   title="Total Revenue"
+                  tone="success"
                   value={formatCurrency(stats.totalRevenue)}
                   icon={DollarSign}
                 />
                 <StatCard
                   title="Total Products"
+                  tone="accent"
                   value={stats.totalProducts.toString()}
                   icon={Package}
                 />
                 <StatCard
                   title="Low Stock Items"
+                  tone="warning"
                   value={stats.lowStockItems.toString()}
                   icon={AlertTriangle}
-                  variant="destructive"
-                  highlight={stats.lowStockItems > 0}
                 />
               </div>
 
@@ -322,7 +275,7 @@ export default function DashboardPage() {
                                   delay: index * 0.1 + 0.3,
                                   duration: 0.5,
                                 }}
-                                className="h-full bg-green-500 rounded-full"
+                                className="h-full bg-chart-2 rounded-full"
                               />
                             </div>
                             <span className="w-20 text-sm font-medium text-right">

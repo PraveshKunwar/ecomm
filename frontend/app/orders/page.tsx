@@ -6,7 +6,6 @@ import { ProtectedRoute } from "@/src/components/Layout/ProtectedRoute";
 import { MainLayout } from "@/src/components/Layout/MainLayout";
 import { OrderCard } from "@/src/components/Orders/OrderCard";
 import { OrderStatusBadge } from "@/src/components/Orders/OrderStatusBadge";
-import { LoadingSpinner } from "@/src/components/Common/LoadingSpinner";
 import { ErrorMessage } from "@/src/components/Common/ErrorMessage";
 import { SearchBar } from "@/src/components/Common/SearchBar";
 import { ordersService } from "@/src/services/orders.api";
@@ -37,8 +36,12 @@ import { Input } from "@/src/components/ui/input";
 import { Label } from "@/src/components/ui/label";
 import { Badge } from "@/src/components/ui/badge";
 import { Separator } from "@/src/components/ui/separator";
-import { Download, Filter, X } from "lucide-react";
+import { Package, Download, Filter, X } from "lucide-react";
 import { useToast } from "@/src/components/ui/use-toast";
+import { PageHeader } from "@/src/components/Common/PageHeader";
+import { EmptyState } from "@/src/components/Common/EmptyState";
+import { ListSkeleton } from "@/src/components/Common/ListSkeleton";
+import { PaymentStatusBadge } from "@/src/components/Orders/PaymentStatusBadge";
 
 type StatusFilter = OrderStatus | "all";
 
@@ -241,6 +244,7 @@ export default function OrdersPage() {
       });
       toast({
         title: "Success",
+        variant: "success",
         description: "Order status updated successfully",
       });
       setIsStatusModalOpen(false);
@@ -281,6 +285,7 @@ export default function OrdersPage() {
     document.body.removeChild(link);
     toast({
       title: "Success",
+      variant: "success",
       description: "Orders exported successfully",
     });
   };
@@ -336,13 +341,10 @@ export default function OrdersPage() {
           transition={{ duration: 0.3 }}
           className="space-y-6"
         >
-          <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-3xl font-bold tracking-tight">Orders</h1>
-              <p className="text-muted-foreground mt-1">
-                Manage and track all customer orders
-              </p>
-            </div>
+          <PageHeader
+            title="Orders"
+            description="Manage and track all customer orders"
+            actions={
             <Button
               onClick={handleExportOrders}
               disabled={filteredOrders.length === 0}
@@ -351,7 +353,8 @@ export default function OrdersPage() {
               <Download className="mr-2 h-4 w-4" />
               Export Orders
             </Button>
-          </div>
+            }
+          />
 
           <div className="flex flex-col sm:flex-row gap-4">
             <div className="flex-1">
@@ -497,24 +500,20 @@ export default function OrdersPage() {
           {error && <ErrorMessage message={error} onRetry={fetchOrders} />}
 
           {loading ? (
-            <div className="flex justify-center items-center py-16">
-              <LoadingSpinner />
-            </div>
+            <ListSkeleton />
           ) : filteredOrders.length === 0 ? (
-            <Card>
-              <CardContent className="pt-6">
-                <div className="text-center py-16">
-                  <p className="text-muted-foreground">
-                    {filters.search || filters.status !== "all"
-                      ? "Try adjusting your search or filter criteria"
-                      : "Orders will appear here once customers place them"}
-                  </p>
-                </div>
-              </CardContent>
-            </Card>
+            <EmptyState
+              icon={Package}
+              title="No orders found"
+              description={
+                filters.search || filters.status !== "all"
+                  ? "Try adjusting your search or filter criteria"
+                  : "Orders will appear here once customers place them"
+              }
+            />
           ) : (
             <>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
                 {paginatedOrders.map((order, index) => (
                   <motion.div
                     key={order.id}
@@ -646,22 +645,12 @@ export default function OrdersPage() {
                       <div className="flex justify-between">
                         <span className="text-muted-foreground">Method:</span>
                         <span className="capitalize">
-                          {selectedOrder.payment_method || "N/A"}
+                          {selectedOrder.payment_method?.replace("_", " ") || "N/A"}
                         </span>
                       </div>
                       <div className="flex justify-between">
                         <span className="text-muted-foreground">Status:</span>
-                        <Badge
-                          variant={
-                            selectedOrder.payment_status === "paid"
-                              ? "default"
-                              : selectedOrder.payment_status === "failed"
-                              ? "destructive"
-                              : "secondary"
-                          }
-                        >
-                          {selectedOrder.payment_status || "Pending"}
-                        </Badge>
+                        <PaymentStatusBadge status={selectedOrder.payment_status} />
                       </div>
                     </div>
                   </div>

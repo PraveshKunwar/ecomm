@@ -5,7 +5,7 @@ import { Order, OrderStatus } from "@/src/types";
 import { OrderStatusBadge } from "./OrderStatusBadge";
 import { Card, CardContent, CardFooter, CardHeader } from "@/src/components/ui/card";
 import { Button } from "@/src/components/ui/button";
-import { Badge } from "@/src/components/ui/badge";
+import { PaymentStatusBadge } from "./PaymentStatusBadge";
 import { Separator } from "@/src/components/ui/separator";
 import { Eye, Package } from "lucide-react";
 
@@ -62,11 +62,11 @@ export const OrderCard = ({
       whileHover={{ y: -2 }}
       transition={{ duration: 0.2 }}
     >
-      <Card className="overflow-hidden transition-all hover:shadow-lg">
+      <Card className="flex h-full flex-col overflow-hidden transition-all hover:shadow-lg">
         <CardHeader className="pb-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <h3 className="font-semibold text-base">{order.order_number}</h3>
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex min-w-0 flex-col items-start gap-2">
+              <h3 className="break-all text-sm font-semibold">{order.order_number}</h3>
               <OrderStatusBadge status={order.status} size="sm" />
             </div>
             <span className="text-lg font-bold">{formatCurrency(order.total_amount)}</span>
@@ -119,28 +119,17 @@ export const OrderCard = ({
             <div className="flex items-center justify-between text-sm">
               <span className="text-muted-foreground">Payment Method</span>
               <span className="font-medium capitalize">
-                {order.payment_method || "N/A"}
+                {order.payment_method?.replace("_", " ") || "N/A"}
               </span>
             </div>
             <div className="flex items-center justify-between text-sm">
               <span className="text-muted-foreground">Payment Status</span>
-              <Badge
-                variant={
-                  order.payment_status === "paid"
-                    ? "default"
-                    : order.payment_status === "failed"
-                    ? "destructive"
-                    : "secondary"
-                }
-                className="text-xs"
-              >
-                {order.payment_status || "Pending"}
-              </Badge>
+              <PaymentStatusBadge status={order.payment_status} />
             </div>
           </div>
         </CardContent>
 
-        <CardFooter className="flex gap-2 pt-4">
+        <CardFooter className="mt-auto flex flex-wrap gap-2 pt-4">
           <Button
             variant="outline"
             className="flex-1"

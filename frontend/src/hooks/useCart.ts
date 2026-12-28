@@ -81,6 +81,7 @@ export const useCart = () => {
       await fetchCart();
       toast({
         title: "Added to cart",
+        variant: "success",
         description: "Product added to your cart successfully",
       });
     } catch (error: unknown) {
@@ -103,6 +104,7 @@ export const useCart = () => {
       await fetchCart();
       toast({
         title: "Removed from cart",
+        variant: "success",
         description: "Product removed from your cart",
       });
     } catch (error: unknown) {
@@ -126,6 +128,7 @@ export const useCart = () => {
       setCartItems([]);
       toast({
         title: "Cart cleared",
+        variant: "success",
         description: "Your cart has been cleared",
       });
     } catch (error: unknown) {

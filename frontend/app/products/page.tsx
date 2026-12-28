@@ -7,7 +7,6 @@ import { MainLayout } from "@/src/components/Layout/MainLayout";
 import { ProductCard } from "@/src/components/Products/ProductCard";
 import { ProductTable } from "@/src/components/Products/ProductTable";
 import { ProductForm } from "@/src/components/Products/ProductForm";
-import { LoadingSpinner } from "@/src/components/Common/LoadingSpinner";
 import { ErrorMessage } from "@/src/components/Common/ErrorMessage";
 import { SearchBar } from "@/src/components/Common/SearchBar";
 import { productsService } from "@/src/services/products.api";
@@ -35,6 +34,10 @@ import { Badge } from "@/src/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger } from "@/src/components/ui/tabs";
 import { LayoutGrid, Table2, Filter, X, Plus } from "lucide-react";
 import { useToast } from "@/src/components/ui/use-toast";
+import { PageHeader } from "@/src/components/Common/PageHeader";
+import { EmptyState } from "@/src/components/Common/EmptyState";
+import { ListSkeleton } from "@/src/components/Common/ListSkeleton";
+import { PackageOpen } from "lucide-react";
 
 type ViewMode = "card" | "table";
 type SortField = "name" | "price" | "stock_quantity" | "created_at";
@@ -43,7 +46,7 @@ type StockFilter = "all" | "in-stock" | "low-stock" | "out-of-stock";
 
 interface FilterState {
   search: string;
-  categoryId: number | null;
+  categoryId: string | null;
   priceMin: number | null;
   priceMax: number | null;
   stockStatus: StockFilter;
@@ -268,12 +271,14 @@ export default function ProductsPage() {
         await productsService.updateProduct(editingProduct.id, data, imageFile);
         toast({
           title: "Success",
+          variant: "success",
           description: "Product updated successfully",
         });
       } else {
         await productsService.createProduct(data as ProductCreate, imageFile);
         toast({
           title: "Success",
+          variant: "success",
           description: "Product created successfully",
         });
       }
@@ -309,6 +314,7 @@ export default function ProductsPage() {
       await productsService.deleteProduct(deleteConfirmProduct.id);
       toast({
         title: "Success",
+        variant: "success",
         description: "Product deleted successfully",
       });
       closeDeleteConfirm();
@@ -356,18 +362,16 @@ export default function ProductsPage() {
           transition={{ duration: 0.3 }}
           className="space-y-6"
         >
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-            <div>
-              <h1 className="text-3xl font-bold tracking-tight">Products</h1>
-              <p className="text-muted-foreground mt-1">
-                {totalItems} product{totalItems !== 1 ? "s" : ""} total
-              </p>
-            </div>
-            <Button onClick={openCreateModal}>
-              <Plus className="mr-2 h-4 w-4" />
-              Add Product
-            </Button>
-          </div>
+          <PageHeader
+            title="Products"
+            description={`${totalItems} product${totalItems !== 1 ? "s" : ""} total`}
+            actions={
+              <Button onClick={openCreateModal}>
+                <Plus className="h-4 w-4" />
+                Add Product
+              </Button>
+            }
+          />
 
           <div className="flex flex-col lg:flex-row items-start lg:items-center gap-4">
             <div className="flex-1 w-full lg:max-w-md">
@@ -451,7 +455,7 @@ export default function ProductsPage() {
                               ...prev,
                               categoryId:
                                 value && value !== "all"
-                                  ? parseInt(value, 10)
+                                  ? value
                                   : null,
                             }))
                           }
@@ -603,26 +607,21 @@ export default function ProductsPage() {
           )}
 
           {loading ? (
-            <div className="flex items-center justify-center py-20">
-              <LoadingSpinner size="lg" text="Loading products..." />
-            </div>
+            <ListSkeleton />
           ) : error ? (
             <ErrorMessage message={error} onRetry={fetchProducts} />
           ) : filteredAndSortedProducts.length === 0 ? (
-            <Card>
-              <CardContent className="pt-6">
-                <div className="flex flex-col items-center justify-center py-20">
-                  <p className="text-muted-foreground mb-4">
-                    No products found
-                  </p>
-                  {hasActiveFilters && (
-                    <Button variant="outline" onClick={clearFilters}>
-                      Clear filters
-                    </Button>
-                  )}
-                </div>
-              </CardContent>
-            </Card>
+            <EmptyState
+              icon={PackageOpen}
+              title="No products found"
+              action={
+                hasActiveFilters && (
+                  <Button variant="outline" onClick={clearFilters}>
+                    Clear filters
+                  </Button>
+                )
+              }
+            />
           ) : viewMode === "card" ? (
             <>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
@@ -703,6 +702,7 @@ export default function ProductsPage() {
                         price: editingProduct.price,
                         sku: editingProduct.sku,
                         stock_quantity: editingProduct.stock_quantity,
+                        category_id: editingProduct.category_id ?? undefined,
                       }
                     : null
                 }

@@ -42,12 +42,12 @@ const getStockStatus = (quantity: number): StockStatus => {
   return "in-stock";
 };
 
-const getStockBadgeVariant = (status: StockStatus): "default" | "secondary" | "destructive" => {
+const getStockBadgeVariant = (status: StockStatus): "success" | "warning" | "destructive" => {
   switch (status) {
     case "in-stock":
-      return "default";
+      return "success";
     case "low-stock":
-      return "secondary";
+      return "warning";
     case "out-of-stock":
       return "destructive";
   }
@@ -168,10 +168,7 @@ export const ProductTable = ({
             <TableRow>
               <TableHead className="w-12">
                 <Checkbox
-                  checked={allSelected}
-                  ref={(el) => {
-                    if (el) el.indeterminate = someSelected;
-                  }}
+                  checked={allSelected ? true : someSelected ? "indeterminate" : false}
                   onCheckedChange={(checked) => onSelectAll(checked as boolean)}
                 />
               </TableHead>
@@ -253,7 +250,7 @@ export const ProductTable = ({
                   <TableCell>
                     {product.category && (
                       <Badge variant="outline" className="text-xs">
-                        {product.category}
+                        {product.category.name}
                       </Badge>
                     )}
                   </TableCell>
